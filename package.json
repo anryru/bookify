@@ -2,7 +2,7 @@
   "name": "bookplayer",
   "version": "0.1.0",
   "description": "Audio book player with chapter support and streaming",
-  "main": "dist/main/index.js",
+  "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
@@ -22,7 +22,7 @@
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.0",
-    "electron": "^34.0.0",
+    "electron": "^34.5.8",
     "electron-builder": "^25.1.0",
     "electron-vite": "^3.0.0",
     "typescript": "^5.7.0",

@@ -1,0 +1,14 @@
+appId: com.bookplayer.app
+productName: BookPlayer
+directories:
+  output: release
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: assets/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

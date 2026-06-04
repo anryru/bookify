@@ -28,6 +28,8 @@ AGENTS.md
 CLAUDE.md
 GEMINI.md
 .claude/
+docs/superpowers/
+docs/specs/
 
 # Logs
 *.log

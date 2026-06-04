@@ -1,35 +1,28 @@
-import './i18n';
+import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PlayerProvider } from './context/PlayerContext';
+import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
+import AppLayout from './components/Layout/AppLayout';
+import HomePage from './components/Home/HomePage';
+import BookList from './components/Book/BookList';
+import BookDetail from './components/Book/BookDetail';
+import './i18n';
+import type { LibraryItem } from './types/abs';
 
-function AppContent(): JSX.Element {
+function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
+  const { books } = useLibrary();
+  const [activeView, setActiveView] = useState('home');
+  const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
 
   if (isLoading) {
     return (
-      <div
-        style={{
-          backgroundColor: '#121212',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          margin: 0,
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-        }}
-      >
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            border: '3px solid #444444',
-            borderTopColor: '#6c5ce7',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite',
-          }}
-        />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <div style={{
+        display: 'flex', justifyContent: 'center', alignItems: 'center',
+        height: '100vh', background: '#121212', color: '#fff',
+      }}>
+        Loading...
       </div>
     );
   }
@@ -38,30 +31,50 @@ function AppContent(): JSX.Element {
     return <AuthScreen />;
   }
 
+  const handleBookClick = (book: LibraryItem) => {
+    setSelectedBook(book);
+    setActiveView('book-detail');
+  };
+
+  const renderContent = () => {
+    if (activeView === 'book-detail' && selectedBook) {
+      return <BookDetail book={selectedBook} onBack={() => setActiveView('home')} />;
+    }
+
+    switch (activeView) {
+      case 'home':
+        return <HomePage onBookClick={handleBookClick} />;
+      case 'continue':
+      case 'library':
+        return (
+          <div style={{ padding: '24px 32px' }}>
+            <BookList books={books} title="Library" onBookClick={handleBookClick} />
+          </div>
+        );
+      default:
+        return (
+          <div style={{ padding: 40, color: '#aaa', textAlign: 'center' }}>
+            <p style={{ fontSize: 18 }}>🚧 Coming soon</p>
+          </div>
+        );
+    }
+  };
+
   return (
-    <div
-      style={{
-        backgroundColor: '#121212',
-        color: '#ffffff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        margin: 0,
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-      }}
-    >
-      <h1>Connected!</h1>
-    </div>
+    <AppLayout activeView={activeView} onNavigate={setActiveView}>
+      {renderContent()}
+    </AppLayout>
   );
 }
 
-function App(): JSX.Element {
+export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <PlayerProvider>
+        <LibraryProvider>
+          <AppContent />
+        </LibraryProvider>
+      </PlayerProvider>
     </AuthProvider>
   );
 }
-
-export default App;

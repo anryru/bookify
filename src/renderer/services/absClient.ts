@@ -1,0 +1,216 @@
+import type {
+  User,
+  Library,
+  LibraryItem,
+  MediaProgress,
+  AudioBookmark,
+  LoginResponse,
+  PlayResponse,
+  Series,
+  Collection,
+  Author,
+  Narrator,
+} from '../types/abs';
+
+export class ABSClient {
+  private baseUrl: string;
+  private token: string;
+
+  constructor(baseUrl: string, token: string) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.token = token;
+  }
+
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const url = `${this.baseUrl}${path}`;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.token}`,
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> | undefined),
+    };
+
+    const response = await fetch(url, { ...options, headers });
+
+    if (response.status === 401) {
+      throw new Error('Unauthorized');
+    }
+
+    if (!response.ok) {
+      let body = '';
+      try {
+        body = await response.text();
+      } catch {
+        // ignore text read failure
+      }
+      throw new Error(`HTTP ${response.status}: ${body}`);
+    }
+
+    return response.json() as Promise<T>;
+  }
+
+  async login(username: string, password: string): Promise<LoginResponse> {
+    // Login does not use the bearer token — override headers
+    const url = `${this.baseUrl}/login`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+
+    if (!response.ok) {
+      let body = '';
+      try {
+        body = await response.text();
+      } catch {
+        // ignore
+      }
+      throw new Error(`HTTP ${response.status}: ${body}`);
+    }
+
+    return response.json() as Promise<LoginResponse>;
+  }
+
+  async authorize(): Promise<{ user: User }> {
+    return this.request<{ user: User }>('/api/authorize', { method: 'POST' });
+  }
+
+  async getMe(): Promise<User> {
+    return this.request<User>('/api/me');
+  }
+
+  async getLibraries(): Promise<Library[]> {
+    const res = await this.request<{ libraries: Library[] }>('/api/libraries');
+    return res.libraries;
+  }
+
+  async getLibraryItems(libraryId: string): Promise<LibraryItem[]> {
+    const res = await this.request<{ results: LibraryItem[] }>(
+      `/api/libraries/${libraryId}/items?limit=1000&minified=1`
+    );
+    return res.results;
+  }
+
+  async getItem(itemId: string): Promise<LibraryItem> {
+    return this.request<LibraryItem>(`/api/items/${itemId}`);
+  }
+
+  getItemCoverUrl(itemId: string, width = 400): string {
+    return `${this.baseUrl}/api/items/${itemId}/cover?width=${width}&token=${this.token}`;
+  }
+
+  async playItem(
+    itemId: string,
+    deviceInfo: {
+      deviceId?: string;
+      clientName?: string;
+      clientVersion?: string;
+      mediaPlayer?: string;
+    } = {}
+  ): Promise<PlayResponse> {
+    const body = {
+      deviceId: 'bookplayer-desktop',
+      clientName: 'BookPlayer',
+      clientVersion: '0.1.0',
+      mediaPlayer: 'electron',
+      ...deviceInfo,
+      forceDirectPlay: false,
+      forceTranscode: false,
+      supportedMimeTypes: [
+        'audio/mp3',
+        'audio/m4a',
+        'audio/ogg',
+        'audio/flac',
+        'audio/aac',
+      ],
+    };
+
+    return this.request<PlayResponse>(`/api/items/${itemId}/play`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async syncSession(
+    sessionId: string,
+    data: { currentTime: number; timeListened: number; duration: number }
+  ): Promise<void> {
+    await this.request(`/api/session/${sessionId}/sync`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async closeSession(
+    sessionId: string,
+    data: { currentTime: number; timeListened: number }
+  ): Promise<void> {
+    await this.request(`/api/session/${sessionId}/close`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getProgress(libraryItemId: string): Promise<MediaProgress | null> {
+    try {
+      return await this.request<MediaProgress>(
+        `/api/me/progress/${libraryItemId}`
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  async getInProgressItems(limit = 25): Promise<LibraryItem[]> {
+    const res = await this.request<{ libraryItems: LibraryItem[] }>(
+      `/api/me/items-in-progress?limit=${limit}`
+    );
+    return res.libraryItems;
+  }
+
+  async createBookmark(
+    libraryItemId: string,
+    time: number,
+    title: string
+  ): Promise<AudioBookmark> {
+    return this.request<AudioBookmark>(
+      `/api/me/item/${libraryItemId}/bookmark`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ time, title }),
+      }
+    );
+  }
+
+  async deleteBookmark(
+    libraryItemId: string,
+    time: number
+  ): Promise<void> {
+    await this.request(`/api/me/item/${libraryItemId}/bookmark/${time}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getSeries(): Promise<Series[]> {
+    const res = await this.request<{ results: Series[] }>(
+      '/api/series?limit=1000'
+    );
+    return res.results;
+  }
+
+  async getCollections(): Promise<Collection[]> {
+    const res = await this.request<{ results: Collection[] }>(
+      '/api/collections?limit=1000'
+    );
+    return res.results;
+  }
+
+  async getAuthors(): Promise<Author[]> {
+    const res = await this.request<{ authors: Author[] }>('/api/authors');
+    return res.authors;
+  }
+
+  async getNarrators(): Promise<Narrator[]> {
+    const res = await this.request<{ narrators: Narrator[] }>('/api/narrators');
+    return res.narrators;
+  }
+}

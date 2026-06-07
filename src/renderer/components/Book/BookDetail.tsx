@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { usePlayer } from '../../context/PlayerContext';
+import { useLibrary } from '../../context/LibraryContext';
 import { formatTime, formatDuration, formatSize } from '../../utils/formatTime';
 import type { LibraryItem, AudioBookmark, Chapter } from '../../types/abs';
 
@@ -16,11 +17,25 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
   const { playBook, seek, seekToChapter, currentBook, currentTime, isPlaying, togglePlay } = usePlayer();
+  const { bookmarks: allBookmarks, refreshBookmarks } = useLibrary();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('chapters');
-  const [bookmarks, setBookmarks] = useState<AudioBookmark[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [fullBook, setFullBook] = useState<LibraryItem>(book);
+
+  // Get bookmarks for this book from LibraryContext
+  const bookmarks = allBookmarks[book.id] ?? [];
+
+  // Refresh bookmarks on mount, tab switch, and poll every 2s when bookmarks tab is active
+  useEffect(() => {
+    refreshBookmarks();
+  }, [refreshBookmarks]);
+
+  useEffect(() => {
+    if (activeTab !== 'bookmarks') return;
+    const id = setInterval(refreshBookmarks, 2000);
+    return () => clearInterval(id);
+  }, [activeTab, refreshBookmarks]);
 
   // Fetch full item for chapters (minified items may lack them)
   useEffect(() => {
@@ -31,22 +46,6 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
     }
     client.getItem(book.id).then(setFullBook).catch(() => setFullBook(book));
   }, [client, book]);
-
-  // Fetch bookmarks on mount
-  useEffect(() => {
-    if (!client) return;
-    client
-      .getMe()
-      .then((user) => {
-        const filtered = user.bookmarks.filter(
-          (bm) => bm.libraryItemId === book.id
-        );
-        setBookmarks(filtered);
-      })
-      .catch(() => {
-        // Silently ignore bookmark fetch errors
-      });
-  }, [client, book.id]);
 
   const handlePlay = useCallback(async () => {
     const progress = fullBook.progress;
@@ -81,12 +80,12 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
       if (!client) return;
       try {
         await client.deleteBookmark(book.id, time);
-        setBookmarks((prev) => prev.filter((bm) => bm.time !== time));
+        refreshBookmarks();
       } catch {
         // Silently ignore delete errors
       }
     },
-    [client, book.id]
+    [client, book.id, refreshBookmarks]
   );
 
   const coverUrl = client?.getItemCoverUrl(book.id, 400);
@@ -208,7 +207,10 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
             color: activeTab === 'bookmarks' ? '#1db954' : '#aaaaaa',
             borderBottom: activeTab === 'bookmarks' ? '2px solid #1db954' : '2px solid transparent',
           }}
-          onClick={() => setActiveTab('bookmarks')}
+          onClick={() => {
+            setActiveTab('bookmarks');
+            refreshBookmarks();
+          }}
         >
           {t('book.bookmarks')}
         </button>
@@ -276,8 +278,10 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
                     style={DELETE_BUTTON_STYLE}
                     onClick={() => handleDeleteBookmark(bm.time)}
                     title={t('book.deleteBookmark')}
+                    onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.color = '#e81123'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.4'; e.currentTarget.style.color = '#aaaaaa'; }}
                   >
-                    {'\u{1F5D1}'}
+                    ✕
                   </button>
                 </div>
               ))}
@@ -508,9 +512,11 @@ const BOOKMARK_TITLE_STYLE: React.CSSProperties = {
 const DELETE_BUTTON_STYLE: React.CSSProperties = {
   backgroundColor: 'transparent',
   border: 'none',
-  fontSize: 16,
+  fontSize: 18,
   cursor: 'pointer',
   padding: '4px 8px',
   flexShrink: 0,
-  opacity: 0.6,
+  opacity: 0.4,
+  color: '#aaaaaa',
+  transition: 'opacity 0.15s, color 0.15s',
 };

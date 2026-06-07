@@ -198,10 +198,10 @@ export class ABSClient {
     });
   }
 
-  async getSeries(): Promise<Series[]> {
+  async getSeries(libraryId: string): Promise<Series[]> {
     try {
       const res = await this.request<{ results: Series[] }>(
-        '/api/series?limit=1000'
+        `/api/libraries/${libraryId}/series?limit=1000`
       );
       return res.results;
     } catch {

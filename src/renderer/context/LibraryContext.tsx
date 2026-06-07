@@ -26,6 +26,7 @@ interface LibraryContextType {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  refreshBookmarks: () => Promise<void>;
 }
 
 const LibraryContext = createContext<LibraryContextType | null>(null);
@@ -86,12 +87,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       });
       setRecentlyAdded(sorted);
 
-      // Fetch series and collections in parallel
-      const [allSeries, allCollections] = await Promise.all([
-        client.getSeries(),
+      // Fetch series (per book library) and collections in parallel
+      const [seriesResults, allCollections] = await Promise.all([
+        Promise.all(bookLibraries.map((lib) => client.getSeries(lib.id))),
         client.getCollections(),
       ]);
-      setSeries(allSeries);
+      setSeries(seriesResults.flat());
       setCollections(allCollections);
 
       // Build bookmarks map from user data
@@ -116,6 +117,23 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     await loadData();
   }, [loadData]);
+
+  const refreshBookmarks = useCallback(async () => {
+    if (!client) return;
+    try {
+      const me = await client.getMe();
+      const bmMap: Record<string, AudioBookmark[]> = {};
+      for (const bm of me.bookmarks) {
+        if (!bmMap[bm.libraryItemId]) {
+          bmMap[bm.libraryItemId] = [];
+        }
+        bmMap[bm.libraryItemId].push(bm);
+      }
+      setBookmarks(bmMap);
+    } catch {
+      // Silently ignore
+    }
+  }, [client]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -143,6 +161,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     refresh,
+    refreshBookmarks,
   };
 
   return (

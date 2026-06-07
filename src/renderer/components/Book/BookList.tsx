@@ -6,6 +6,7 @@ interface BookListProps {
   books: LibraryItem[];
   title?: string;
   onBookClick?: (book: LibraryItem) => void;
+  getBookNumber?: (book: LibraryItem, index: number) => number | string | undefined;
 }
 
 const titleStyle: CSSProperties = {
@@ -21,7 +22,7 @@ const gridStyle: CSSProperties = {
   gap: 20,
 };
 
-export function BookList({ books, title, onBookClick }: BookListProps) {
+export function BookList({ books, title, onBookClick, getBookNumber }: BookListProps) {
   if (books.length === 0) {
     return (
       <div style={{ padding: '40px 0', color: '#666', textAlign: 'center', fontSize: 14 }}>
@@ -34,11 +35,12 @@ export function BookList({ books, title, onBookClick }: BookListProps) {
     <div>
       {title && <h2 style={titleStyle}>{title}</h2>}
       <div style={gridStyle}>
-        {books.map((book) => (
+        {books.map((book, i) => (
           <BookCard
             key={book.id}
             book={book}
             onClick={onBookClick ? () => onBookClick(book) : undefined}
+            bookNumber={getBookNumber?.(book, i)}
           />
         ))}
       </div>

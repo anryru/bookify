@@ -7,6 +7,7 @@ import { formatDuration } from '../../utils/formatTime';
 interface BookCardProps {
   book: LibraryItem;
   onClick?: () => void;
+  bookNumber?: number | string;
 }
 
 const cardStyle: CSSProperties = {
@@ -101,13 +102,14 @@ const progressTrackStyle: CSSProperties = {
   overflow: 'hidden',
 };
 
-export function BookCard({ book, onClick }: BookCardProps) {
+export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   const { client } = useAuth();
   const { playBook } = usePlayer();
 
   const coverUrl = client?.getItemCoverUrl(book.id, 200);
-  const duration = book.media.duration;
+  const duration = book.media?.duration ?? 0;
   const progress = book.progress;
+  const title = book.name ?? (book.media as any)?.metadata?.title ?? 'Unknown';
 
   const resumeTime =
     progress && !progress.isFinished ? progress.currentTime : 0;
@@ -142,15 +144,33 @@ export function BookCard({ book, onClick }: BookCardProps) {
             </span>
           </div>
         )}
+        {bookNumber !== undefined && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 6,
+              left: 6,
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              color: '#1db954',
+              borderRadius: 4,
+              padding: '2px 6px',
+              fontSize: 11,
+              fontWeight: 700,
+              lineHeight: 1.2,
+            }}
+          >
+            #{bookNumber}
+          </div>
+        )}
         <button style={playButtonStyle} onClick={handlePlay} aria-label="Play">
           ▶
         </button>
       </div>
-      <h3 style={titleStyle} title={book.name}>
-        {book.name}
+      <h3 style={titleStyle} title={title}>
+        {title}
       </h3>
-      <p style={authorStyle} title={book.author ?? ''}>
-        {book.author}
+      <p style={authorStyle} title={book.author ?? (book.media as any)?.metadata?.authorName ?? ''}>
+        {book.author ?? (book.media as any)?.metadata?.authorName ?? ''}
       </p>
       <p style={durationStyle}>{formatDuration(duration)}</p>
       {progress && (

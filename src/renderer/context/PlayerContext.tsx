@@ -13,9 +13,9 @@ import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 
-type PlaybackRate = 0.5 | 1 | 1.2 | 1.5 | 2;
+type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
-const PLAYBACK_RATES: PlaybackRate[] = [0.5, 1, 1.2, 1.5, 2];
+const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 interface PlayerState {
   currentBook: LibraryItem | null;
@@ -27,10 +27,13 @@ interface PlayerState {
   volume: number;
   progressMode: 'book' | 'chapter';
   sessionId: string | null;
+  queueActive: boolean;
+  queueBookIds: string[];
 }
 
 interface PlayerContextType extends PlayerState {
   playBook: (book: LibraryItem, resumeTime?: number) => Promise<void>;
+  playQueue: (books: LibraryItem[], startIndex?: number) => Promise<void>;
   togglePlay: () => void;
   pause: () => void;
   seek: (time: number) => void;
@@ -38,9 +41,10 @@ interface PlayerContextType extends PlayerState {
   nextChapter: () => void;
   prevChapter: () => void;
   cyclePlaybackRate: () => void;
+  setPlaybackRate: (rate: PlaybackRate) => void;
   setVolume: (volume: number) => void;
   toggleProgressMode: () => void;
-  bookmark: () => Promise<void>;
+  bookmark: (onCreated?: () => void) => Promise<void>;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -65,6 +69,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState(0.8);
   const [progressMode, setProgressMode] = useState<'book' | 'chapter'>('book');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [queueActive, setQueueActive] = useState(false);
+  const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
 
   const engineRef = useRef<AudioEngine>(new AudioEngine());
   const trackerRef = useRef<ProgressTracker | null>(null);
@@ -74,9 +80,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const tracksRef = useRef<AudioTrack[]>([]);
   const currentTrackIndexRef = useRef(0);
   const currentTrackStartOffsetRef = useRef(0);
+  const loadedTrackIndexRef = useRef(-1); // track index that was last loaded into engine
   const playbackRateRef = useRef<PlaybackRate>(1);
   const volumeRef = useRef(0.8);
   const clientRef = useRef<ABSClient | null>(null);
+  const queueRef = useRef<LibraryItem[]>([]);
+  const queueIndexRef = useRef(-1);
+  const queueActiveRef = useRef(false); // true when a queue session is active
 
   // Keep refs in sync with state
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
@@ -116,34 +126,58 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
 
     engine.onEnded(() => {
-      // For multi-track direct play: auto-advance to next track
       const tracks = tracksRef.current;
-      const nextIdx = currentTrackIndexRef.current + 1;
-      if (tracks.length > 1 && nextIdx < tracks.length) {
-        console.log(`Track ended, advancing to track ${nextIdx + 1}/${tracks.length}`);
-        currentTrackIndexRef.current = nextIdx;
-        const nextTrack = tracks[nextIdx];
-        currentTrackStartOffsetRef.current = nextTrack.startOffset;
-        const c = clientRef.current;
-
-        const trackUrl = nextTrack.contentUrl.startsWith('http')
-          ? nextTrack.contentUrl
-          : `${c!.serverUrl}${nextTrack.contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
-
-        engine.loadStream(trackUrl);
-        engine.setPlaybackRate(playbackRateRef.current);
-        engine.setVolume(volumeRef.current);
-        engine.play().catch((err) => {
-          console.error('Failed to play next track:', err);
-          setIsPlaying(false);
-          isPlayingRef.current = false;
-        });
+      if (tracks.length <= 1) {
+        // Single track or HLS — playback complete
+        // Check if there's a next book in the queue
+        if (queueRef.current.length > 0 && queueIndexRef.current < queueRef.current.length - 1) {
+          playQueueNext();
+          return;
+        }
+        clearQueue();
+        setIsPlaying(false);
+        isPlayingRef.current = false;
         return;
       }
 
-      // Single track or last track — playback is done
-      setIsPlaying(false);
-      isPlayingRef.current = false;
+      // Multi-track: check if this ended event is from the track currently loaded in engine
+      // If user seeked to a different track, loadedTrackIndexRef will differ — ignore stale ended
+      const loadedIdx = loadedTrackIndexRef.current;
+      if (loadedIdx < 0 || loadedIdx >= tracks.length) return;
+
+      const nextIdx = loadedIdx + 1;
+      if (nextIdx >= tracks.length) {
+        // Last track finished — check queue for next book
+        if (queueRef.current.length > 0 && queueIndexRef.current < queueRef.current.length - 1) {
+          playQueueNext();
+          return;
+        }
+        clearQueue();
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        return;
+      }
+
+      // Auto-advance to next track
+      console.log(`Track ${loadedIdx + 1}/${tracks.length} ended, advancing to track ${nextIdx + 1}/${tracks.length}`);
+      currentTrackIndexRef.current = nextIdx;
+      loadedTrackIndexRef.current = nextIdx;
+      const nextTrack = tracks[nextIdx];
+      currentTrackStartOffsetRef.current = nextTrack.startOffset;
+      const c = clientRef.current;
+
+      const trackUrl = nextTrack.contentUrl.startsWith('http')
+        ? nextTrack.contentUrl
+        : `${c!.serverUrl}${nextTrack.contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
+
+      engine.loadStream(trackUrl);
+      engine.setPlaybackRate(playbackRateRef.current);
+      engine.setVolume(volumeRef.current);
+      engine.play().catch((err) => {
+        console.error('Failed to play next track:', err);
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+      });
     });
 
     engine.onError((error) => {
@@ -161,6 +195,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     async (book: LibraryItem, resumeTime?: number) => {
       if (!client) {
         throw new Error('Not authenticated');
+      }
+
+      // If queue is active and this book is NOT in the queue, clear the queue
+      // (user started playing something unrelated)
+      if (queueActiveRef.current) {
+        const bookIndexInQueue = queueRef.current.findIndex((q) => q.id === book.id);
+        if (bookIndexInQueue === -1) {
+          clearQueue();
+        } else {
+          // Book is in the queue — just update the index and play it
+          queueIndexRef.current = bookIndexInQueue;
+          updateQueueState(queueRef.current);
+        }
       }
 
       // If this book is already loaded, just resume
@@ -266,6 +313,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (streamUrl) {
         // HLS streaming — whole book in one stream
+        loadedTrackIndexRef.current = 0;
         engine.loadStream(streamUrl.startsWith('http') ? streamUrl : `${client.serverUrl}${streamUrl}`);
       } else if (audioTracks.length > 0) {
         // Direct play — resolve resume time to find the right track
@@ -294,6 +342,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         currentTrackIndexRef.current = trackIndex;
         currentTrackStartOffsetRef.current = audioTracks[trackIndex].startOffset;
+        loadedTrackIndexRef.current = trackIndex;
         const track = audioTracks[trackIndex];
         const trackUrl = buildTrackUrl(track);
         console.log(`Direct play: track ${trackIndex}/${audioTracks.length}, localSeek=${localSeekTime?.toFixed(1)}, url=${trackUrl.slice(0, 60)}`);
@@ -350,6 +399,60 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [client, playbackRate, volume, currentBook, sessionId]
   );
 
+  const updateQueueState = useCallback((books: LibraryItem[]) => {
+    queueActiveRef.current = true;
+    setQueueActive(true);
+    setQueueBookIds(books.map((b) => b.id));
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    queueRef.current = [];
+    queueIndexRef.current = -1;
+    queueActiveRef.current = false;
+    setQueueActive(false);
+    setQueueBookIds([]);
+  }, []);
+
+  const playQueueNext = useCallback(async () => {
+    const queue = queueRef.current;
+    const nextIdx = queueIndexRef.current + 1;
+    if (nextIdx >= queue.length) {
+      clearQueue();
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+      return;
+    }
+
+    const book = queue[nextIdx];
+    queueIndexRef.current = nextIdx;
+    try {
+      await playBook(book);
+    } catch (err) {
+      console.error('playQueueNext failed:', err);
+      clearQueue();
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+    }
+  }, [playBook, clearQueue]);
+
+  const playQueue = useCallback(
+    async (books: LibraryItem[], startIndex = 0) => {
+      if (books.length === 0) return;
+      queueRef.current = books;
+      queueIndexRef.current = startIndex;
+      updateQueueState(books);
+
+      const book = books[startIndex];
+      const resumeTime = book.progress && !book.progress.isFinished && book.progress.currentTime > 0
+        ? book.progress.currentTime
+        : undefined;
+
+      setCurrentBook(book);
+      await playBook(book, resumeTime);
+    },
+    [playBook, updateQueueState]
+  );
+
   const pause = useCallback(() => {
     engineRef.current.pause();
     setIsPlaying(false);
@@ -389,6 +492,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       currentTrackIndexRef.current = trackIdx;
       currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
+      loadedTrackIndexRef.current = trackIdx;
 
       if (needsTrackChange) {
         const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
@@ -470,13 +574,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [currentChapter, seekToChapter]);
 
+  const applyPlaybackRate = useCallback((rate: PlaybackRate) => {
+    setPlaybackRate(rate);
+    engineRef.current.setPlaybackRate(rate);
+  }, []);
+
   const cyclePlaybackRate = useCallback(() => {
     const currentIdx = PLAYBACK_RATES.indexOf(playbackRate);
     const nextIdx = (currentIdx + 1) % PLAYBACK_RATES.length;
-    const nextRate = PLAYBACK_RATES[nextIdx];
-    setPlaybackRate(nextRate);
-    engineRef.current.setPlaybackRate(nextRate);
-  }, [playbackRate]);
+    applyPlaybackRate(PLAYBACK_RATES[nextIdx]);
+  }, [playbackRate, applyPlaybackRate]);
+
+  const setPlaybackRateDirect = useCallback((rate: PlaybackRate) => {
+    applyPlaybackRate(rate);
+  }, [applyPlaybackRate]);
 
   const setVolume = useCallback((vol: number) => {
     const clamped = Math.max(0, Math.min(1, vol));
@@ -488,7 +599,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setProgressMode((mode) => (mode === 'book' ? 'chapter' : 'book'));
   }, []);
 
-  const bookmark = useCallback(async () => {
+  const bookmark = useCallback(async (onCreated?: () => void) => {
     if (!client || !currentBook) return;
 
     // Use absolute book time (engine returns local time, add track offset)
@@ -497,6 +608,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const title = chapter ? `Bookmark: ${chapter.title}` : `Bookmark at ${Math.floor(bookTime)}s`;
 
     await client.createBookmark(currentBook.id, bookTime, title);
+    onCreated?.();
   }, [client, currentBook, findChapter, getBookTime]);
 
   const value: PlayerContextType = {
@@ -509,7 +621,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     volume,
     progressMode,
     sessionId,
+    queueActive,
+    queueBookIds,
     playBook,
+    playQueue,
     togglePlay,
     pause,
     seek,
@@ -517,6 +632,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     nextChapter,
     prevChapter,
     cyclePlaybackRate,
+    setPlaybackRate: setPlaybackRateDirect,
     setVolume,
     toggleProgressMode,
     bookmark,

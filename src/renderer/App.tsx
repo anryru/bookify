@@ -7,14 +7,17 @@ import AppLayout from './components/Layout/AppLayout';
 import { HomePage } from './components/Home/HomePage';
 import { BookList } from './components/Book/BookList';
 import { BookDetail } from './components/Book/BookDetail';
+import { SeriesPage } from './components/Series/SeriesPage';
+import { SeriesDetail } from './components/Series/SeriesDetail';
 import './i18n';
-import type { LibraryItem } from './types/abs';
+import type { LibraryItem, Series } from './types/abs';
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const { books, inProgress } = useLibrary();
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
+  const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
 
   if (isLoading) {
     return (
@@ -39,6 +42,12 @@ function AppContent() {
   const handleNavigate = (view: string) => {
     setActiveView(view);
     setSelectedBook(null);
+    setSelectedSeries(null);
+  };
+
+  const handleSeriesClick = (series: Series) => {
+    setSelectedSeries(series);
+    setActiveView('series-detail');
   };
 
   const renderContent = () => {
@@ -67,6 +76,19 @@ function AppContent() {
             <BookList books={books} title="Library" onBookClick={handleBookClick} />
           </div>
         );
+      case 'series':
+        return <SeriesPage onSeriesClick={handleSeriesClick} />;
+      case 'series-detail':
+        if (selectedSeries) {
+          return (
+            <SeriesDetail
+              series={selectedSeries}
+              onBack={() => setActiveView('series')}
+              onBookClick={handleBookClick}
+            />
+          );
+        }
+        return <SeriesPage onSeriesClick={handleSeriesClick} />;
       default:
         return (
           <div style={{ padding: 40, color: '#aaa', textAlign: 'center' }}>

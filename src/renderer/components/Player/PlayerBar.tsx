@@ -1,8 +1,11 @@
-import { useCallback } from 'react';
+import { useCallback, useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
 import { useAuth } from '../../context/AuthContext';
+import { useLibrary } from '../../context/LibraryContext';
 import { formatTime } from '../../utils/formatTime';
+
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2] as const;
 
 const BAR_STYLE: React.CSSProperties = {
   position: 'fixed',
@@ -63,6 +66,7 @@ const RANGE_STYLE: React.CSSProperties = {
 export function PlayerBar() {
   const { t } = useTranslation();
   const { client } = useAuth();
+  const { refreshBookmarks } = useLibrary();
   const {
     currentBook,
     isPlaying,
@@ -76,11 +80,27 @@ export function PlayerBar() {
     seek,
     nextChapter,
     prevChapter,
+    setPlaybackRate,
     cyclePlaybackRate,
     setVolume,
     toggleProgressMode,
     bookmark,
   } = usePlayer();
+
+  const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const speedMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close speed menu on outside click
+  useEffect(() => {
+    if (!showSpeedMenu) return;
+    const handler = (e: MouseEvent) => {
+      if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+        setShowSpeedMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [showSpeedMenu]);
 
   const getSliderValue = useCallback((): number => {
     if (progressMode === 'chapter' && currentChapter) {
@@ -252,16 +272,55 @@ export function PlayerBar() {
         >
           {progressMode === 'book' ? '📖' : '📑'}
         </button>
-        <button style={SMALL_BUTTON_STYLE} onClick={bookmark} title={t('player.bookmark')}>
+        <button style={SMALL_BUTTON_STYLE} onClick={() => bookmark(refreshBookmarks)} title={t('player.bookmark')}>
           🔖
         </button>
-        <button
-          style={SMALL_BUTTON_STYLE}
-          onClick={cyclePlaybackRate}
-          title={t('player.speed')}
-        >
-          {playbackRate}x
-        </button>
+        <div style={{ position: 'relative' }} ref={speedMenuRef}>
+          <button
+            style={SMALL_BUTTON_STYLE}
+            onClick={() => setShowSpeedMenu(!showSpeedMenu)}
+            title={t('player.speed')}
+          >
+            {playbackRate}x
+          </button>
+          {showSpeedMenu && (
+            <div style={{
+              position: 'absolute',
+              bottom: '100%',
+              right: 0,
+              marginBottom: 8,
+              backgroundColor: '#282828',
+              borderRadius: 8,
+              padding: '4px 0',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+              zIndex: 200,
+              minWidth: 80,
+            }}>
+              {PLAYBACK_RATES.map((rate) => (
+                <button
+                  key={rate}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '8px 16px',
+                    backgroundColor: rate === playbackRate ? '#1db954' : 'transparent',
+                    color: rate === playbackRate ? '#121212' : '#ffffff',
+                    border: 'none',
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                  }}
+                  onClick={() => {
+                    setPlaybackRate(rate);
+                    setShowSpeedMenu(false);
+                  }}
+                >
+                  {rate}x
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <input
           type="range"
           min={0}

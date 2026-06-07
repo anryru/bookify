@@ -78,6 +78,13 @@
     "resumeFrom": "Resume from {{time}}",
     "by": "by"
   },
+  "series": {
+    "title": "Series",
+    "empty": "No series in your library",
+    "back": "Back to Series",
+    "playAll": "Play All",
+    "resumeSeries": "Resume Series"
+  },
   "settings": {
     "title": "Settings",
     "server": "Server",

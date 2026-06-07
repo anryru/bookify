@@ -1,0 +1,161 @@
+import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import { usePlayer } from '../../context/PlayerContext';
+import { SeriesCover } from './SeriesCover';
+import { BookList } from '../Book/BookList';
+import type { Series, LibraryItem } from '../../types/abs';
+
+interface SeriesDetailProps {
+  series: Series;
+  onBack: () => void;
+  onBookClick: (book: LibraryItem) => void;
+}
+
+const ROOT_STYLE: CSSProperties = {
+  padding: '24px 32px',
+};
+
+const BACK_BUTTON_STYLE: CSSProperties = {
+  backgroundColor: 'transparent',
+  color: '#aaaaaa',
+  border: 'none',
+  fontSize: 14,
+  cursor: 'pointer',
+  padding: 0,
+  marginBottom: 16,
+  display: 'block',
+};
+
+const HEADER_STYLE: CSSProperties = {
+  display: 'flex',
+  gap: 24,
+  marginBottom: 32,
+};
+
+const META_STYLE: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  gap: 8,
+};
+
+const TITLE_STYLE: CSSProperties = {
+  fontSize: 28,
+  fontWeight: 700,
+  margin: 0,
+  color: '#e0e0e0',
+};
+
+const COUNT_STYLE: CSSProperties = {
+  fontSize: 14,
+  color: '#888',
+  margin: 0,
+};
+
+const PLAY_ALL_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  backgroundColor: '#1db954',
+  color: '#121212',
+  border: 'none',
+  borderRadius: 24,
+  padding: '10px 24px',
+  fontSize: 15,
+  fontWeight: 600,
+  cursor: 'pointer',
+  marginTop: 8,
+  alignSelf: 'flex-start',
+};
+
+export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps) {
+  const { t } = useTranslation();
+  const { playBook, playQueue, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
+
+  const getBookSequence = (book: LibraryItem): number => {
+    const seq = book.series?.[0]?.sequence;
+    if (seq !== undefined && seq !== '') {
+      const n = parseFloat(seq);
+      if (!isNaN(n)) return n;
+    }
+    const seriesName = (book.media as any)?.metadata?.seriesName ?? '';
+    const match = seriesName.match(/#(\d+(?:\.\d+)?)/);
+    if (match) {
+      const n = parseFloat(match[1]);
+      if (!isNaN(n)) return n;
+    }
+    return Infinity;
+  };
+
+  const sortedBooks = useMemo(
+    () =>
+      [...(series.books ?? [])].sort((a, b) => {
+        const aSeq = getBookSequence(a);
+        const bSeq = getBookSequence(b);
+        if (aSeq !== bSeq) return aSeq - bSeq;
+        const aName = a.name ?? (a.media as any)?.metadata?.title ?? '';
+        const bName = b.name ?? (b.media as any)?.metadata?.title ?? '';
+        return aName.localeCompare(bName);
+      }),
+    [series.books]
+  );
+
+  const isCurrentBookInSeries =
+    currentBook && queueActive && queueBookIds.includes(currentBook.id);
+
+  const handlePlayAll = async () => {
+    if (isCurrentBookInSeries && !isPlaying) {
+      // Resume paused book in series
+      const resumeTime = currentBook.progress?.currentTime;
+      await playBook(currentBook, resumeTime);
+    } else {
+      // Start series from the beginning (or first unfinished)
+      const firstUnfinished = sortedBooks.find(
+        (b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0
+      );
+      const startIndex = firstUnfinished
+        ? sortedBooks.indexOf(firstUnfinished)
+        : 0;
+      await playQueue(sortedBooks, startIndex);
+    }
+  };
+
+  const showResume = isCurrentBookInSeries && !isPlaying;
+
+  return (
+    <div style={ROOT_STYLE}>
+      <button style={BACK_BUTTON_STYLE} onClick={onBack}>
+        ← {t('series.back', 'Back to Series')}
+      </button>
+
+      <div style={HEADER_STYLE}>
+        <SeriesCover books={sortedBooks} size={200} />
+        <div style={META_STYLE}>
+          <h1 style={TITLE_STYLE}>{series.name}</h1>
+          <p style={COUNT_STYLE}>
+            {sortedBooks.length} {sortedBooks.length === 1 ? 'book' : 'books'}
+          </p>
+          <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
+            {showResume
+              ? `▶ ${t('series.resumeSeries', 'Resume Series')}`
+              : `▶ ${t('series.playAll', 'Play All')}`}
+          </button>
+        </div>
+      </div>
+
+      <BookList
+        books={sortedBooks}
+        onBookClick={onBookClick}
+        getBookNumber={(book) => {
+          const seq = book.series?.[0]?.sequence;
+          if (seq !== undefined && seq !== '') return seq;
+          const seriesName = (book.media as any)?.metadata?.seriesName ?? '';
+          const match = seriesName.match(/#(\d+(?:\.\d+)?)/);
+          if (match) return match[1];
+          return undefined;
+        }}
+      />
+    </div>
+  );
+}

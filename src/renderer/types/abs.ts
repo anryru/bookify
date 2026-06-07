@@ -60,7 +60,11 @@ export interface AudioTrack {
 export interface Series {
   id: string;
   name: string;
-  items: LibraryItem[];
+  description?: string | null;
+  libraryId: string;
+  addedAt?: number;
+  updatedAt?: number;
+  books: LibraryItem[];
 }
 
 export interface Collection {

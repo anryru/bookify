@@ -6,6 +6,7 @@ export class AudioEngine {
   private timeUpdateCallback: ((time: number) => void) | null = null;
   private endedCallback: (() => void) | null = null;
   private errorCallback: ((error: string) => void) | null = null;
+  private destroyed = false;
 
   constructor() {
     this.audio = new Audio();
@@ -14,6 +15,9 @@ export class AudioEngine {
   }
 
   private setupAudioListeners(): void {
+    this.audio.addEventListener('canplay', () => {
+      console.log('Audio canplay, duration:', this.audio.duration);
+    });
     this.audio.addEventListener('timeupdate', () => {
       this.timeUpdateCallback?.(this.audio.currentTime);
     });
@@ -21,34 +25,83 @@ export class AudioEngine {
       this.endedCallback?.();
     });
     this.audio.addEventListener('error', () => {
+      // Ignore errors after destroy / during track switch
+      if (this.destroyed) return;
+      // Ignore errors from empty/blank src (initial state or after destroy)
+      if (!this.audio.src || this.audio.src === '' || this.audio.src === window.location.href || this.audio.src.includes('localhost:5173')) return;
       const err = this.audio.error;
-      this.errorCallback?.(err?.message || 'Audio playback error');
+      // Ignore spurious errors where error object is null (fires on some browsers during normal load)
+      if (!err) return;
+      const code = err.code;
+      const codes: Record<number, string> = {
+        1: 'ABORTED',
+        2: 'NETWORK',
+        3: 'DECODE',
+        4: 'SRC_NOT_SUPPORTED',
+      };
+      const label = codes[code] || 'OTHER';
+      console.error(`Audio error: ${label} (${code}) src=...${this.audio.src?.slice(-40)}`);
+      // Only report format-unsupported to the player
+      if (code === 4) {
+        this.errorCallback?.(`${label}: ${err.message || 'Audio playback error'}`);
+      }
     });
   }
 
   loadStream(streamUrl: string): void {
     this.destroy();
+    this.destroyed = false;
     this.audio = new Audio();
-    this.audio.preload = 'none';
+    this.audio.preload = 'metadata';
     this.setupAudioListeners();
 
-    if (Hls.isSupported()) {
+    const isHls = streamUrl.includes('.m3u8') || streamUrl.includes('/hls/') || streamUrl.includes('/stream/');
+
+    if (isHls && Hls.isSupported()) {
       this.hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
       });
+      this.hls.on(Hls.Events.ERROR, (_event, data) => {
+        console.error('HLS error:', data.type, data.details, data.fatal);
+        if (data.fatal) {
+          this.errorCallback?.(`HLS ${data.type}: ${data.details}`);
+        }
+      });
       this.hls.loadSource(streamUrl);
       this.hls.attachMedia(this.audio);
-    } else if (this.audio.canPlayType('application/vnd.apple.mpegurl')) {
+    } else if (isHls && this.audio.canPlayType('application/vnd.apple.mpegurl')) {
       this.audio.src = streamUrl;
     } else {
-      this.errorCallback?.('HLS playback not supported');
+      this.audio.src = streamUrl;
+      this.audio.load();
     }
   }
 
   play(): Promise<void> {
-    return this.audio.play().catch((err) => {
-      this.errorCallback?.(err.message || 'Play failed');
+    if (this.audio.readyState >= 3) {
+      // HAVE_FUTURE_DATA or HAVE_ENOUGH_DATA — can play immediately
+      return this.audio.play().catch((err) => {
+        this.errorCallback?.(err.message || 'Play failed');
+      });
+    }
+    // Wait for canplay event
+    return new Promise((resolve) => {
+      const onCanPlay = () => {
+        this.audio.removeEventListener('canplay', onCanPlay);
+        this.audio.removeEventListener('error', onError);
+        this.audio.play().then(resolve).catch((err) => {
+          this.errorCallback?.(err.message || 'Play failed');
+          resolve();
+        });
+      };
+      const onError = () => {
+        this.audio.removeEventListener('canplay', onCanPlay);
+        this.audio.removeEventListener('error', onError);
+        resolve();
+      };
+      this.audio.addEventListener('canplay', onCanPlay);
+      this.audio.addEventListener('error', onError);
     });
   }
 
@@ -57,7 +110,13 @@ export class AudioEngine {
   }
 
   seek(time: number): void {
-    this.audio.currentTime = time;
+    if (this.audio.readyState >= 1) {
+      this.audio.currentTime = time;
+    } else {
+      this.audio.addEventListener('loadedmetadata', () => {
+        this.audio.currentTime = time;
+      }, { once: true });
+    }
   }
 
   setPlaybackRate(rate: number): void {
@@ -101,12 +160,12 @@ export class AudioEngine {
   }
 
   destroy(): void {
+    this.destroyed = true;
     if (this.hls) {
       this.hls.destroy();
       this.hls = null;
     }
     this.audio.pause();
     this.audio.src = '';
-    this.audio.load();
   }
 }

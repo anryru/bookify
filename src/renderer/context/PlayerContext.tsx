@@ -10,7 +10,8 @@ import {
 import { AudioEngine } from '../services/audioEngine';
 import { ProgressTracker } from '../services/progressTracker';
 import { useAuth } from './AuthContext';
-import type { LibraryItem, Chapter, PlaybackSession } from '../types/abs';
+import { ABSClient } from '../services/absClient';
+import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 
 type PlaybackRate = 0.5 | 1 | 1.2 | 1.5 | 2;
 
@@ -70,6 +71,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<PlaybackSession | null>(null);
   const chaptersRef = useRef<Chapter[]>([]);
   const isPlayingRef = useRef(false);
+  const tracksRef = useRef<AudioTrack[]>([]);
+  const currentTrackIndexRef = useRef(0);
+  const currentTrackStartOffsetRef = useRef(0);
+  const playbackRateRef = useRef<PlaybackRate>(1);
+  const volumeRef = useRef(0.8);
+  const clientRef = useRef<ABSClient | null>(null);
+
+  // Keep refs in sync with state
+  useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
+  useEffect(() => { clientRef.current = client; }, [client]);
+
+  // Helper to compute absolute book time from engine-local time
+  const getBookTime = useCallback((localTime: number): number => {
+    return localTime + currentTrackStartOffsetRef.current;
+  }, []);
 
   const findChapter = useCallback((time: number): Chapter | null => {
     const chapters = chaptersRef.current;
@@ -81,21 +98,50 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const engine = engineRef.current;
     engine.setVolume(0.8);
 
-    engine.onTimeUpdate((time) => {
-      setCurrentTime(time);
-      setCurrentChapter(findChapter(time));
+    engine.onTimeUpdate((localTime) => {
+      const bookTime = getBookTime(localTime);
+      setCurrentTime(bookTime);
+      setCurrentChapter(findChapter(bookTime));
 
-      // Keep duration in sync
-      const d = engine.getDuration();
-      if (d > 0 && isFinite(d)) {
-        setDuration(d);
+      // For single-track / HLS, keep duration in sync with engine
+      if (tracksRef.current.length <= 1) {
+        const d = engine.getDuration();
+        if (d > 0 && isFinite(d)) {
+          setDuration(d);
+        }
       }
 
-      // Update tracker with current time
-      trackerRef.current?.updateCurrentTime(time);
+      // Update tracker with absolute book time
+      trackerRef.current?.updateCurrentTime(bookTime);
     });
 
     engine.onEnded(() => {
+      // For multi-track direct play: auto-advance to next track
+      const tracks = tracksRef.current;
+      const nextIdx = currentTrackIndexRef.current + 1;
+      if (tracks.length > 1 && nextIdx < tracks.length) {
+        console.log(`Track ended, advancing to track ${nextIdx + 1}/${tracks.length}`);
+        currentTrackIndexRef.current = nextIdx;
+        const nextTrack = tracks[nextIdx];
+        currentTrackStartOffsetRef.current = nextTrack.startOffset;
+        const c = clientRef.current;
+
+        const trackUrl = nextTrack.contentUrl.startsWith('http')
+          ? nextTrack.contentUrl
+          : `${c!.serverUrl}${nextTrack.contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
+
+        engine.loadStream(trackUrl);
+        engine.setPlaybackRate(playbackRateRef.current);
+        engine.setVolume(volumeRef.current);
+        engine.play().catch((err) => {
+          console.error('Failed to play next track:', err);
+          setIsPlaying(false);
+          isPlayingRef.current = false;
+        });
+        return;
+      }
+
+      // Single track or last track — playback is done
       setIsPlaying(false);
       isPlayingRef.current = false;
     });
@@ -117,16 +163,66 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         throw new Error('Not authenticated');
       }
 
-      // Stop existing tracking
-      if (trackerRef.current && sessionRef.current) {
-        await trackerRef.current.stopTracking(
-          engineRef.current.getCurrentTime(),
-          engineRef.current.getDuration()
-        );
+      // If this book is already loaded, just resume
+      if (currentBook?.id === book.id && sessionId) {
+        if (resumeTime !== undefined && resumeTime > 0) {
+          const tracks = tracksRef.current;
+          if (tracks.length > 1) {
+            // Multi-track: need to find correct track and seek to local position
+            await loadTrackAtTime(resumeTime, true);
+          } else {
+            engineRef.current.seek(resumeTime);
+            await engineRef.current.play();
+            setIsPlaying(true);
+            isPlayingRef.current = true;
+          }
+        } else {
+          await engineRef.current.play();
+          setIsPlaying(true);
+          isPlayingRef.current = true;
+        }
+        return;
       }
 
-      // Start playback session with server
-      const playResponse = await client.playItem(book.id);
+      // Stop existing tracking — use absolute book time for multi-track
+      if (trackerRef.current && sessionRef.current) {
+        const absTime = getBookTime(engineRef.current.getCurrentTime());
+        const absDuration = tracksRef.current.length > 1
+          ? (sessionRef.current.duration || 0)
+          : (engineRef.current.getDuration() || 0);
+        await trackerRef.current.stopTracking(absTime, absDuration);
+      }
+
+      // Start playback session — try HLS first, fallback to direct play
+      let playResponse = await client.playItem(book.id);
+      console.log('playItem (HLS attempt):', {
+        playMethod: playResponse.playMethod,
+        streamUrl: playResponse.streamUrl,
+        stream: playResponse.stream,
+        trackCount: playResponse.audioTracks?.length,
+        id: playResponse.id,
+      });
+
+      // If no streamUrl, retry with forceDirectPlay for direct play fallback
+      if (!playResponse.streamUrl && !playResponse.audioTracks?.length) {
+        playResponse = await client.playItem(book.id, { forceDirectPlay: true });
+        console.log('playItem (direct play fallback):', {
+          playMethod: playResponse.playMethod,
+          streamUrl: playResponse.streamUrl,
+          trackCount: playResponse.audioTracks?.length,
+        });
+      }
+
+      // Fetch full item for chapters (minified items may lack them)
+      let fullBook = book;
+      if ((!book.media.chapters || book.media.chapters.length === 0) && playResponse.chapters) {
+        fullBook = {
+          ...book,
+          media: { ...book.media, chapters: playResponse.chapters },
+        };
+      } else if (!book.media.chapters || book.media.chapters.length === 0) {
+        fullBook = await client.getItem(book.id);
+      }
 
       // Create progress tracker
       const tracker = new ProgressTracker(client);
@@ -137,20 +233,105 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setSessionId(playResponse.id);
 
       // Store chapters for chapter calculation
-      chaptersRef.current = book.media.chapters ?? [];
+      chaptersRef.current = fullBook.media.chapters ?? [];
 
-      // Load stream
+      // Load audio
       const engine = engineRef.current;
-      engine.loadStream(playResponse.streamUrl);
+      const streamUrl = playResponse.streamUrl;
+      const audioTracks = playResponse.audioTracks ?? [];
+      tracksRef.current = audioTracks;
+      currentTrackIndexRef.current = 0;
+      currentTrackStartOffsetRef.current = 0;
 
-      // Set duration from response
-      setDuration(playResponse.duration);
+      // Helper to build track URL
+      const buildTrackUrl = (track: AudioTrack): string => {
+        if (track.contentUrl.startsWith('http')) return track.contentUrl;
+        return `${client.serverUrl}${track.contentUrl}?token=${encodeURIComponent(client.authToken)}`;
+      };
 
-      // Resume or start from beginning
+      // Helper to find track and local offset for a given book time
+      const findTrackForTime = (bookTime: number): { trackIndex: number; localTime: number } | null => {
+        for (let i = audioTracks.length - 1; i >= 0; i--) {
+          if (bookTime >= audioTracks[i].startOffset) {
+            const localTime = bookTime - audioTracks[i].startOffset;
+            return { trackIndex: i, localTime };
+          }
+        }
+        return null;
+      };
+
+      // Always fetch fresh progress from server for this book
+      const serverProgress = await client.getProgress(book.id);
+      console.log('playBook:', { resumeTime, playResponseCurrentTime: playResponse.currentTime, serverProgressCurrentTime: serverProgress?.currentTime, bookProgress: book.progress?.currentTime });
+
+      if (streamUrl) {
+        // HLS streaming — whole book in one stream
+        engine.loadStream(streamUrl.startsWith('http') ? streamUrl : `${client.serverUrl}${streamUrl}`);
+      } else if (audioTracks.length > 0) {
+        // Direct play — resolve resume time to find the right track
+        // Priority: explicit resumeTime > server progress > playResponse.currentTime > book progress
+        let timeToResume = resumeTime;
+        if (!timeToResume || timeToResume <= 0) {
+          timeToResume = serverProgress?.currentTime ?? undefined;
+        }
+        if (!timeToResume || timeToResume <= 0) {
+          timeToResume = playResponse.currentTime > 0 ? playResponse.currentTime : undefined;
+        }
+        if (!timeToResume || timeToResume <= 0) {
+          timeToResume = fullBook.progress?.currentTime ?? undefined;
+        }
+        console.log('Direct play timeToResume:', timeToResume);
+
+        let trackIndex = 0;
+        let localSeekTime: number | undefined;
+        if (timeToResume && timeToResume > 0) {
+          const found = findTrackForTime(timeToResume);
+          if (found) {
+            trackIndex = found.trackIndex;
+            localSeekTime = found.localTime;
+          }
+        }
+
+        currentTrackIndexRef.current = trackIndex;
+        currentTrackStartOffsetRef.current = audioTracks[trackIndex].startOffset;
+        const track = audioTracks[trackIndex];
+        const trackUrl = buildTrackUrl(track);
+        console.log(`Direct play: track ${trackIndex}/${audioTracks.length}, localSeek=${localSeekTime?.toFixed(1)}, url=${trackUrl.slice(0, 60)}`);
+        engine.loadStream(trackUrl);
+
+        // Set duration from response
+        const totalDuration = playResponse.duration || fullBook.media.duration || 0;
+        console.log('Direct play duration:', { playResponseDuration: playResponse.duration, bookMediaDuration: fullBook.media.duration, totalDuration, trackCount: audioTracks.length });
+        setDuration(totalDuration);
+
+        // Seek within the track
+        if (localSeekTime && localSeekTime > 0) {
+          engine.seek(localSeekTime);
+        }
+
+        // Play and done
+        engine.setPlaybackRate(playbackRate);
+        engine.setVolume(volume);
+        await engine.play();
+        setIsPlaying(true);
+        isPlayingRef.current = true;
+        setCurrentBook(book);
+        tracker.startTracking(playResponse.id);
+        return;
+      } else if (playResponse.stream) {
+        engine.loadStream(`${client.serverUrl}/stream/${playResponse.stream}/stream.m3u8`);
+      }
+
+      // Set duration from response (for HLS path)
+      setDuration(playResponse.duration || fullBook.media.duration || 0);
+
+      // Resume or start from beginning (for HLS — single stream covers whole book)
       if (resumeTime !== undefined && resumeTime > 0) {
         engine.seek(resumeTime);
       } else if (playResponse.currentTime > 0) {
         engine.seek(playResponse.currentTime);
+      } else if (fullBook.progress?.currentTime && fullBook.progress.currentTime > 0) {
+        engine.seek(fullBook.progress.currentTime);
       }
 
       // Apply current settings
@@ -166,44 +347,106 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Start progress tracking
       tracker.startTracking(playResponse.id);
     },
-    [client, playbackRate, volume]
+    [client, playbackRate, volume, currentBook, sessionId]
   );
 
   const pause = useCallback(() => {
     engineRef.current.pause();
     setIsPlaying(false);
     isPlayingRef.current = false;
-
-    if (trackerRef.current) {
-      trackerRef.current.stopTracking(
-        engineRef.current.getCurrentTime(),
-        engineRef.current.getDuration()
-      );
-      trackerRef.current = null;
-    }
   }, []);
 
   const togglePlay = useCallback(() => {
     if (isPlayingRef.current) {
-      pause();
+      engineRef.current.pause();
+      setIsPlaying(false);
+      isPlayingRef.current = false;
     } else {
       engineRef.current.play();
       setIsPlaying(true);
       isPlayingRef.current = true;
     }
-  }, [pause]);
-
-  const seek = useCallback((time: number) => {
-    engineRef.current.seek(time);
-    setCurrentTime(time);
-    setCurrentChapter(null); // Will be updated by onTimeUpdate
   }, []);
 
-  const seekToChapter = useCallback((chapter: Chapter) => {
-    engineRef.current.seek(chapter.start);
-    setCurrentTime(chapter.start);
-    setCurrentChapter(chapter);
-  }, []);
+  // Helper: load a specific track by absolute book time, seek to local position, and optionally resume playback
+  const loadTrackAtTime = useCallback(
+    async (bookTime: number, autoPlay: boolean) => {
+      const tracks = tracksRef.current;
+      const engine = engineRef.current;
+      const c = clientRef.current;
+
+      // Find which track contains this book time
+      let trackIdx = 0;
+      for (let i = tracks.length - 1; i >= 0; i--) {
+        if (bookTime >= tracks[i].startOffset) {
+          trackIdx = i;
+          break;
+        }
+      }
+
+      const localTime = bookTime - tracks[trackIdx].startOffset;
+      const needsTrackChange = trackIdx !== currentTrackIndexRef.current;
+
+      currentTrackIndexRef.current = trackIdx;
+      currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
+
+      if (needsTrackChange) {
+        const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
+          ? tracks[trackIdx].contentUrl
+          : `${c!.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
+        console.log(`Switching to track ${trackIdx + 1}/${tracks.length}, localTime=${localTime.toFixed(1)}`);
+
+        engine.loadStream(trackUrl);
+        engine.setPlaybackRate(playbackRateRef.current);
+        engine.setVolume(volumeRef.current);
+        engine.seek(localTime);
+        setCurrentTime(bookTime);
+        setCurrentChapter(null);
+
+        if (autoPlay) {
+          await engine.play();
+          setIsPlaying(true);
+          isPlayingRef.current = true;
+        }
+      } else {
+        engine.seek(localTime);
+        setCurrentTime(bookTime);
+        setCurrentChapter(null);
+      }
+    },
+    []
+  );
+
+  const seek = useCallback(
+    (time: number) => {
+      const tracks = tracksRef.current;
+      if (tracks.length > 1) {
+        // Multi-track: may need to switch tracks
+        loadTrackAtTime(time, isPlayingRef.current);
+        return;
+      }
+      // Single track or HLS
+      engineRef.current.seek(time);
+      setCurrentTime(time);
+      setCurrentChapter(null);
+    },
+    [loadTrackAtTime]
+  );
+
+  const seekToChapter = useCallback(
+    (chapter: Chapter) => {
+      const tracks = tracksRef.current;
+      if (tracks.length > 1) {
+        loadTrackAtTime(chapter.start, isPlayingRef.current);
+        setCurrentChapter(chapter);
+        return;
+      }
+      engineRef.current.seek(chapter.start);
+      setCurrentTime(chapter.start);
+      setCurrentChapter(chapter);
+    },
+    [loadTrackAtTime]
+  );
 
   const nextChapter = useCallback(() => {
     const chapters = chaptersRef.current;
@@ -212,11 +455,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const idx = chapters.findIndex((ch) => ch.id === currentChapter.id);
     if (idx >= 0 && idx < chapters.length - 1) {
       const next = chapters[idx + 1];
-      engineRef.current.seek(next.start);
-      setCurrentTime(next.start);
-      setCurrentChapter(next);
+      seekToChapter(next);
     }
-  }, [currentChapter]);
+  }, [currentChapter, seekToChapter]);
 
   const prevChapter = useCallback(() => {
     const chapters = chaptersRef.current;
@@ -225,11 +466,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const idx = chapters.findIndex((ch) => ch.id === currentChapter.id);
     if (idx > 0) {
       const prev = chapters[idx - 1];
-      engineRef.current.seek(prev.start);
-      setCurrentTime(prev.start);
-      setCurrentChapter(prev);
+      seekToChapter(prev);
     }
-  }, [currentChapter]);
+  }, [currentChapter, seekToChapter]);
 
   const cyclePlaybackRate = useCallback(() => {
     const currentIdx = PLAYBACK_RATES.indexOf(playbackRate);
@@ -252,12 +491,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const bookmark = useCallback(async () => {
     if (!client || !currentBook) return;
 
-    const time = engineRef.current.getCurrentTime();
-    const chapter = findChapter(time);
-    const title = chapter ? `Bookmark: ${chapter.title}` : `Bookmark at ${Math.floor(time)}s`;
+    // Use absolute book time (engine returns local time, add track offset)
+    const bookTime = getBookTime(engineRef.current.getCurrentTime());
+    const chapter = findChapter(bookTime);
+    const title = chapter ? `Bookmark: ${chapter.title}` : `Bookmark at ${Math.floor(bookTime)}s`;
 
-    await client.createBookmark(currentBook.id, time, title);
-  }, [client, currentBook, findChapter]);
+    await client.createBookmark(currentBook.id, bookTime, title);
+  }, [client, currentBook, findChapter, getBookTime]);
 
   const value: PlayerContextType = {
     currentBook,

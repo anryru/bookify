@@ -93,8 +93,9 @@ export interface AudioBookmark {
 
 export interface PlaybackSession {
   id: string;
-  libraryItem: LibraryItem;
-  streamUrl: string;
+  libraryItemId: string;
+  stream: string;
+  streamUrl?: string;
   startTime: number;
   currentTime: number;
   duration: number;
@@ -115,11 +116,29 @@ export interface LoginResponse {
 
 export interface PlayResponse {
   id: string;
-  libraryItem: LibraryItem;
-  streamUrl: string;
+  userId: string;
+  libraryId: string;
+  libraryItemId: string;
+  bookId: string;
+  episodeId: string | null;
+  mediaType: 'book' | 'podcast';
+  mediaMetadata: Record<string, unknown>;
+  chapters: Chapter[];
+  displayTitle: string;
+  displayAuthor: string;
+  coverPath: string;
+  duration: number;
+  playMethod: number;
+  mediaPlayer: string;
+  deviceInfo: Record<string, unknown>;
+  serverVersion: string;
   startTime: number;
   currentTime: number;
-  duration: number;
+  timeListening: number;
+  startedAt: number;
+  updatedAt: number;
+  stream: string;
+  streamUrl?: string;
   audioTracks: AudioTrack[];
 }
 

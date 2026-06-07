@@ -28,13 +28,13 @@ export function HomePage({ onBookClick }: HomePageProps) {
       {inProgress.length > 0 && (
         <section>
           <h2>{t('home.continueListening', 'Continue Listening')}</h2>
-          <BookList items={inProgress} onBookClick={onBookClick} />
+          <BookList books={inProgress} onBookClick={onBookClick} />
         </section>
       )}
       {recentlyAdded.length > 0 && (
         <section>
           <h2>{t('home.recentlyAdded', 'Recently Added')}</h2>
-          <BookList items={recentlyAdded} onBookClick={onBookClick} />
+          <BookList books={recentlyAdded} onBookClick={onBookClick} />
         </section>
       )}
     </div>

@@ -4,15 +4,15 @@ import { PlayerProvider } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import AppLayout from './components/Layout/AppLayout';
-import HomePage from './components/Home/HomePage';
-import BookList from './components/Book/BookList';
-import BookDetail from './components/Book/BookDetail';
+import { HomePage } from './components/Home/HomePage';
+import { BookList } from './components/Book/BookList';
+import { BookDetail } from './components/Book/BookDetail';
 import './i18n';
 import type { LibraryItem } from './types/abs';
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
-  const { books } = useLibrary();
+  const { books, inProgress } = useLibrary();
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
 
@@ -36,6 +36,11 @@ function AppContent() {
     setActiveView('book-detail');
   };
 
+  const handleNavigate = (view: string) => {
+    setActiveView(view);
+    setSelectedBook(null);
+  };
+
   const renderContent = () => {
     if (activeView === 'book-detail' && selectedBook) {
       return <BookDetail book={selectedBook} onBack={() => setActiveView('home')} />;
@@ -45,6 +50,17 @@ function AppContent() {
       case 'home':
         return <HomePage onBookClick={handleBookClick} />;
       case 'continue':
+        return (
+          <div style={{ padding: '24px 32px' }}>
+            <h2 style={{ color: '#e0e0e0', fontSize: 20, fontWeight: 600, margin: '0 0 16px 0' }}>
+              Continue Listening
+            </h2>
+            <BookList books={inProgress} onBookClick={handleBookClick} />
+            {inProgress.length === 0 && (
+              <p style={{ color: '#666', fontSize: 14 }}>No books in progress</p>
+            )}
+          </div>
+        );
       case 'library':
         return (
           <div style={{ padding: '24px 32px' }}>
@@ -61,7 +77,7 @@ function AppContent() {
   };
 
   return (
-    <AppLayout activeView={activeView} onNavigate={setActiveView}>
+    <AppLayout activeView={activeView} onNavigate={handleNavigate}>
       {renderContent()}
     </AppLayout>
   );

@@ -23,7 +23,11 @@ const gridStyle: CSSProperties = {
 
 export function BookList({ books, title, onBookClick }: BookListProps) {
   if (books.length === 0) {
-    return null;
+    return (
+      <div style={{ padding: '40px 0', color: '#666', textAlign: 'center', fontSize: 14 }}>
+        No items yet
+      </div>
+    );
   }
 
   return (

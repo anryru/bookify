@@ -22,69 +22,44 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'stats', icon: '📊', labelKey: 'sidebar.stats' },
 ];
 
-const SIDEBAR_STYLE: React.CSSProperties = {
-  width: 240,
-  backgroundColor: '#000000',
-  height: '100vh',
-  display: 'flex',
-  flexDirection: 'column',
-  overflowY: 'auto',
-};
-
-const NAV_LIST_STYLE: React.CSSProperties = {
-  listStyle: 'none',
-  margin: 0,
-  padding: '24px 0 0 0',
-  flex: 1,
-};
-
-const NAV_ITEM_BASE_STYLE: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  padding: '10px 24px',
-  fontSize: 14,
-  cursor: 'pointer',
-  border: 'none',
-  borderLeft: '3px solid transparent',
-  textAlign: 'left',
-  width: '100%',
-  background: 'none',
-  transition: 'color 0.15s, border-color 0.15s',
-};
-
-const SETTINGS_BUTTON_STYLE: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 12,
-  padding: '10px 24px',
-  fontSize: 14,
-  cursor: 'pointer',
-  border: 'none',
-  borderLeft: '3px solid transparent',
-  textAlign: 'left',
-  width: '100%',
-  background: 'none',
-  color: '#aaaaaa',
-  marginBottom: 16,
-};
-
 export function LeftSidebar({ activeView, onNavigate }: LeftSidebarProps) {
   const { t } = useTranslation();
 
   return (
-    <nav style={SIDEBAR_STYLE}>
-      <ul style={NAV_LIST_STYLE}>
+    <nav style={{
+      width: 240,
+      backgroundColor: '#000000',
+      flexShrink: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      overflowY: 'auto',
+      overflowX: 'hidden',
+    }}>
+      <ul style={{
+        listStyle: 'none',
+        margin: 0,
+        padding: '24px 0 0 0',
+        flex: 1,
+      }}>
         {NAV_ITEMS.map((item) => {
           const isActive = activeView === item.key;
           return (
             <li key={item.key}>
               <button
                 style={{
-                  ...NAV_ITEM_BASE_STYLE,
-                  color: isActive ? '#ffffff' : '#aaaaaa',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 24px',
+                  fontSize: 14,
+                  cursor: 'pointer',
+                  border: 'none',
                   borderLeft: isActive ? '3px solid #1db954' : '3px solid transparent',
-                  backgroundColor: isActive ? '#1a1a1a' : 'transparent',
+                  textAlign: 'left',
+                  width: '100%',
+                  background: isActive ? '#1a1a1a' : 'transparent',
+                  color: isActive ? '#ffffff' : '#aaaaaa',
+                  transition: 'color 0.15s, border-color 0.15s',
                 }}
                 onClick={() => onNavigate(item.key)}
               >
@@ -95,7 +70,21 @@ export function LeftSidebar({ activeView, onNavigate }: LeftSidebarProps) {
           );
         })}
       </ul>
-      <button style={SETTINGS_BUTTON_STYLE}>
+      <button style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '10px 24px',
+        fontSize: 14,
+        cursor: 'pointer',
+        border: 'none',
+        borderLeft: '3px solid transparent',
+        textAlign: 'left',
+        width: '100%',
+        background: 'none',
+        color: '#aaaaaa',
+        marginBottom: 16,
+      }}>
         <span>⚙️</span>
         <span>{t('sidebar.settings')}</span>
       </button>

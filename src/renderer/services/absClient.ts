@@ -21,6 +21,14 @@ export class ABSClient {
     this.token = token;
   }
 
+  get serverUrl(): string {
+    return this.baseUrl;
+  }
+
+  get authToken(): string {
+    return this.token;
+  }
+
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
@@ -100,27 +108,27 @@ export class ABSClient {
 
   async playItem(
     itemId: string,
-    deviceInfo: {
-      deviceId?: string;
-      clientName?: string;
-      clientVersion?: string;
-      mediaPlayer?: string;
-    } = {}
+    options?: {
+      forceDirectPlay?: boolean;
+      forceTranscode?: boolean;
+    }
   ): Promise<PlayResponse> {
     const body = {
       deviceId: 'bookplayer-desktop',
       clientName: 'BookPlayer',
       clientVersion: '0.1.0',
-      mediaPlayer: 'electron',
-      ...deviceInfo,
-      forceDirectPlay: false,
-      forceTranscode: false,
+      mediaPlayer: 'html5',
+      forceDirectPlay: options?.forceDirectPlay ?? false,
+      forceTranscode: options?.forceTranscode ?? false,
       supportedMimeTypes: [
         'audio/mp3',
+        'audio/m4b',
         'audio/m4a',
         'audio/ogg',
         'audio/flac',
         'audio/aac',
+        'audio/mpeg',
+        'audio/mp4',
       ],
     };
 
@@ -191,17 +199,25 @@ export class ABSClient {
   }
 
   async getSeries(): Promise<Series[]> {
-    const res = await this.request<{ results: Series[] }>(
-      '/api/series?limit=1000'
-    );
-    return res.results;
+    try {
+      const res = await this.request<{ results: Series[] }>(
+        '/api/series?limit=1000'
+      );
+      return res.results;
+    } catch {
+      return [];
+    }
   }
 
   async getCollections(): Promise<Collection[]> {
-    const res = await this.request<{ results: Collection[] }>(
-      '/api/collections?limit=1000'
-    );
-    return res.results;
+    try {
+      const res = await this.request<{ results: Collection[] }>(
+        '/api/collections?limit=1000'
+      );
+      return res.results;
+    } catch {
+      return [];
+    }
   }
 
   async getAuthors(): Promise<Author[]> {

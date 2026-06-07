@@ -15,11 +15,22 @@ type ActiveTab = 'chapters' | 'bookmarks';
 export function BookDetail({ book, onBack }: BookDetailProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { playBook, seek, seekToChapter, currentBook, currentTime } = usePlayer();
+  const { playBook, seek, seekToChapter, currentBook, currentTime, isPlaying, togglePlay } = usePlayer();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('chapters');
   const [bookmarks, setBookmarks] = useState<AudioBookmark[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [fullBook, setFullBook] = useState<LibraryItem>(book);
+
+  // Fetch full item for chapters (minified items may lack them)
+  useEffect(() => {
+    if (!client) return;
+    if (book.media.chapters && book.media.chapters.length > 0) {
+      setFullBook(book);
+      return;
+    }
+    client.getItem(book.id).then(setFullBook).catch(() => setFullBook(book));
+  }, [client, book]);
 
   // Fetch bookmarks on mount
   useEffect(() => {
@@ -38,10 +49,10 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   }, [client, book.id]);
 
   const handlePlay = useCallback(async () => {
-    const progress = book.progress;
+    const progress = fullBook.progress;
     const resumeTime = progress && progress.currentTime > 0 ? progress.currentTime : undefined;
-    await playBook(book, resumeTime);
-  }, [book, playBook]);
+    await playBook(fullBook, resumeTime);
+  }, [fullBook, playBook]);
 
   const handleChapterClick = useCallback(
     (chapter: Chapter) => {
@@ -79,11 +90,12 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   );
 
   const coverUrl = client?.getItemCoverUrl(book.id, 400);
-  const displayTitle = book.media.displayTitle ?? book.name;
-  const displayAuthor = book.media.displayAuthor ?? book.author;
-  const seriesInfo = book.series?.[0];
+  const displayTitle = fullBook.media.displayTitle ?? fullBook.name;
+  const displayAuthor = fullBook.media.displayAuthor ?? fullBook.author;
+  const seriesInfo = fullBook.series?.[0];
   const isCurrentBook = currentBook?.id === book.id;
-  const resumeTime = book.progress?.currentTime;
+  const resumeTime = fullBook.progress?.currentTime;
+  const chapters = fullBook.media.chapters ?? [];
 
   return (
     <div style={ROOT_STYLE}>
@@ -118,33 +130,39 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
             <div style={AUTHOR_STYLE}>{displayAuthor}</div>
           )}
 
-          {/* Play / Resume button */}
-          <button style={PLAY_BUTTON_STYLE} onClick={handlePlay}>
-            {resumeTime && resumeTime > 0
-              ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
-              : `${t('book.listen')}`}
-          </button>
+          {/* Play / Pause / Resume button */}
+          {isCurrentBook && isPlaying ? (
+            <button style={PAUSE_BUTTON_STYLE} onClick={togglePlay}>
+              Pause
+            </button>
+          ) : (
+            <button style={PLAY_BUTTON_STYLE} onClick={handlePlay}>
+              {resumeTime && resumeTime > 0
+                ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
+                : `${t('book.listen')}`}
+            </button>
+          )}
 
           {/* Metadata row */}
           <div style={META_ROW_STYLE}>
-            {book.narrators && book.narrators.length > 0 && (
+            {fullBook.narrators && fullBook.narrators.length > 0 && (
               <span style={META_ITEM_STYLE}>
-                {t('book.narratedBy')} {book.narrators.join(', ')}
+                {t('book.narratedBy')} {fullBook.narrators.join(', ')}
               </span>
             )}
-            {book.media.duration > 0 && (
+            {fullBook.media.duration > 0 && (
               <span style={META_ITEM_STYLE}>
-                {formatDuration(book.media.duration)}
+                {formatDuration(fullBook.media.duration)}
               </span>
             )}
-            {book.media.size > 0 && (
+            {fullBook.media.size > 0 && (
               <span style={META_ITEM_STYLE}>
-                {formatSize(book.media.size)}
+                {formatSize(fullBook.media.size)}
               </span>
             )}
-            {book.tags && book.tags.length > 0 && (
+            {fullBook.tags && fullBook.tags.length > 0 && (
               <span style={META_ITEM_STYLE}>
-                {book.tags.map((tag) => (
+                {fullBook.tags.map((tag) => (
                   <span key={tag} style={TAG_STYLE}>
                     {tag}
                   </span>
@@ -156,7 +174,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
       </div>
 
       {/* Description with expand toggle */}
-      {book.media.displayTitle && book.media.displayTitle !== book.name && (
+      {fullBook.media.displayTitle && fullBook.media.displayTitle !== fullBook.name && (
         <div style={DESCRIPTION_CONTAINER_STYLE}>
           <div
             style={{
@@ -164,7 +182,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
               WebkitLineClamp: expanded ? undefined : 3,
             }}
           >
-            {book.name}
+            {fullBook.name}
           </div>
           <button style={EXPAND_BUTTON_STYLE} onClick={() => setExpanded(!expanded)}>
             {expanded ? t('book.showLess') : t('book.showMore')}
@@ -200,7 +218,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
       <div style={TAB_CONTENT_STYLE}>
         {activeTab === 'chapters' && (
           <div>
-            {book.media.chapters.map((chapter) => {
+            {chapters.map((chapter) => {
               const chapterDuration = chapter.end - chapter.start;
               const isCurrentChapter =
                 isCurrentBook &&
@@ -349,6 +367,11 @@ const PLAY_BUTTON_STYLE: React.CSSProperties = {
   cursor: 'pointer',
   marginTop: 4,
   alignSelf: 'flex-start',
+};
+
+const PAUSE_BUTTON_STYLE: React.CSSProperties = {
+  ...PLAY_BUTTON_STYLE,
+  backgroundColor: '#ffffff',
 };
 
 const META_ROW_STYLE: React.CSSProperties = {

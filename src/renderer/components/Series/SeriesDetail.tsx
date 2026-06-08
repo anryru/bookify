@@ -109,15 +109,24 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
   const isInSeries =
     !!currentBook && queueActive && seriesBookIds.has(currentBook.id);
 
+  const hasProgress = useMemo(
+    () => sortedBooks.some(
+      (b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0
+    ),
+    [sortedBooks]
+  );
+
+  const showResume = isInSeries || hasProgress;
+
   const handlePlayAll = async () => {
     if (isInSeries && isPlaying) {
       pause();
     } else if (isInSeries) {
-      // Series is paused — resume current book
+      // Queue active for this series, paused — resume current book
       const resumeTime = currentBook.progress?.currentTime;
       await playBook(currentBook, resumeTime);
     } else {
-      // Not playing this series — start from beginning (or first unfinished)
+      // Start from first unfinished book (or beginning)
       const firstUnfinished = sortedBooks.find(
         (b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0
       );
@@ -128,11 +137,12 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     }
   };
 
-  const buttonLabel = isInSeries
-    ? isPlaying
+  const buttonLabel =
+    isInSeries && isPlaying
       ? t('series.pauseSeries', 'Pause Series')
-      : t('series.resumeSeries', 'Resume Series')
-    : t('series.playAll', 'Play All');
+      : showResume
+        ? t('series.resumeSeries', 'Resume Series')
+        : t('series.playAll', 'Play All');
 
   return (
     <div style={ROOT_STYLE}>
@@ -148,7 +158,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
             {sortedBooks.length} {sortedBooks.length === 1 ? 'book' : 'books'}
           </p>
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
-            {isInSeries && isPlaying ? '⏸' : '▶'} {buttonLabel}
+            {isInSeries && isPlaying ? `⏸ ${buttonLabel}` : `▶ ${buttonLabel}`}
           </button>
         </div>
       </div>

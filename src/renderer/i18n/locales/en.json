@@ -83,7 +83,8 @@
     "empty": "No series in your library",
     "back": "Back to Series",
     "playAll": "Play All",
-    "resumeSeries": "Resume Series"
+    "resumeSeries": "Resume Series",
+    "pauseSeries": "Pause Series"
   },
   "settings": {
     "title": "Settings",

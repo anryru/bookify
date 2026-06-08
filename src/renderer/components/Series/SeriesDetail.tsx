@@ -71,7 +71,7 @@ const PLAY_ALL_STYLE: React.CSSProperties = {
 
 export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps) {
   const { t } = useTranslation();
-  const { playBook, playQueue, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
+  const { playBook, playQueue, pause, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
 
   const getBookSequence = (book: LibraryItem): number => {
     const seq = book.series?.[0]?.sequence;
@@ -106,14 +106,18 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     [sortedBooks]
   );
 
-  const canResume =
-    currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying;
+  const isInSeries =
+    !!currentBook && queueActive && seriesBookIds.has(currentBook.id);
 
   const handlePlayAll = async () => {
-    if (canResume) {
+    if (isInSeries && isPlaying) {
+      pause();
+    } else if (isInSeries) {
+      // Series is paused — resume current book
       const resumeTime = currentBook.progress?.currentTime;
       await playBook(currentBook, resumeTime);
     } else {
+      // Not playing this series — start from beginning (or first unfinished)
       const firstUnfinished = sortedBooks.find(
         (b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0
       );
@@ -124,7 +128,11 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     }
   };
 
-  const showResume = canResume;
+  const buttonLabel = isInSeries
+    ? isPlaying
+      ? t('series.pauseSeries', 'Pause Series')
+      : t('series.resumeSeries', 'Resume Series')
+    : t('series.playAll', 'Play All');
 
   return (
     <div style={ROOT_STYLE}>
@@ -140,9 +148,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
             {sortedBooks.length} {sortedBooks.length === 1 ? 'book' : 'books'}
           </p>
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
-            {showResume
-              ? `▶ ${t('series.resumeSeries', 'Resume Series')}`
-              : `▶ ${t('series.playAll', 'Play All')}`}
+            {isInSeries && isPlaying ? '⏸' : '▶'} {buttonLabel}
           </button>
         </div>
       </div>

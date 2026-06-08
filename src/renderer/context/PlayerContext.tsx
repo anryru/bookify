@@ -194,7 +194,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
-      if (!client) {
+      const c = clientRef.current;
+      if (!c) {
         throw new Error('Not authenticated');
       }
 
@@ -242,7 +243,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       // Start playback session — try HLS first, fallback to direct play
-      let playResponse = await client.playItem(book.id);
+      let playResponse = await c.playItem(book.id);
       debug('playItem (HLS attempt):', {
         playMethod: playResponse.playMethod,
         streamUrl: playResponse.streamUrl,
@@ -253,7 +254,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // If no streamUrl, retry with forceDirectPlay for direct play fallback
       if (!playResponse.streamUrl && !playResponse.audioTracks?.length) {
-        playResponse = await client.playItem(book.id, { forceDirectPlay: true });
+        playResponse = await c.playItem(book.id, { forceDirectPlay: true });
         debug('playItem (direct play fallback):', {
           playMethod: playResponse.playMethod,
           streamUrl: playResponse.streamUrl,
@@ -269,11 +270,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           media: { ...book.media, chapters: playResponse.chapters },
         };
       } else if (!book.media.chapters || book.media.chapters.length === 0) {
-        fullBook = await client.getItem(book.id);
+        fullBook = await c.getItem(book.id);
       }
 
       // Create progress tracker
-      const tracker = new ProgressTracker(client);
+      const tracker = new ProgressTracker(c);
       trackerRef.current = tracker;
 
       // Store session info
@@ -294,7 +295,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Helper to build track URL
       const buildTrackUrl = (track: AudioTrack): string => {
         if (track.contentUrl.startsWith('http')) return track.contentUrl;
-        return `${client.serverUrl}${track.contentUrl}?token=${encodeURIComponent(client.authToken)}`;
+        return `${c.serverUrl}${track.contentUrl}?token=${encodeURIComponent(c.authToken)}`;
       };
 
       // Helper to find track and local offset for a given book time
@@ -309,13 +310,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       };
 
       // Always fetch fresh progress from server for this book
-      const serverProgress = await client.getProgress(book.id);
+      const serverProgress = await c.getProgress(book.id);
       debug('playBook:', { resumeTime, playResponseCurrentTime: playResponse.currentTime, serverProgressCurrentTime: serverProgress?.currentTime, bookProgress: book.progress?.currentTime });
 
       if (streamUrl) {
         // HLS streaming — whole book in one stream
         loadedTrackIndexRef.current = 0;
-        engine.loadStream(streamUrl.startsWith('http') ? streamUrl : `${client.serverUrl}${streamUrl}`);
+        engine.loadStream(streamUrl.startsWith('http') ? streamUrl : `${c.serverUrl}${streamUrl}`);
       } else if (audioTracks.length > 0) {
         // Direct play — resolve resume time to find the right track
         // Priority: explicit resumeTime > server progress > playResponse.currentTime > book progress
@@ -369,7 +370,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         tracker.startTracking(playResponse.id);
         return;
       } else if (playResponse.stream) {
-        engine.loadStream(`${client.serverUrl}/stream/${playResponse.stream}/stream.m3u8`);
+        engine.loadStream(`${c.serverUrl}/stream/${playResponse.stream}/stream.m3u8`);
       }
 
       // Set duration from response (for HLS path)
@@ -397,7 +398,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Start progress tracking
       tracker.startTracking(playResponse.id);
     },
-    [client, playbackRate, volume, currentBook, sessionId]
+    [playbackRate, volume, currentBook, sessionId]
   );
 
   const updateQueueState = useCallback((books: LibraryItem[]) => {
@@ -606,16 +607,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const bookmark = useCallback(async (onCreated?: () => void) => {
-    if (!client || !currentBook) return;
+    const c = clientRef.current;
+    if (!c || !currentBook) return;
 
     // Use absolute book time (engine returns local time, add track offset)
     const bookTime = getBookTime(engineRef.current.getCurrentTime());
     const chapter = findChapter(bookTime);
     const title = chapter ? `Bookmark: ${chapter.title}` : `Bookmark at ${Math.floor(bookTime)}s`;
 
-    await client.createBookmark(currentBook.id, bookTime, title);
+    await c.createBookmark(currentBook.id, bookTime, title);
     onCreated?.();
-  }, [client, currentBook, findChapter, getBookTime]);
+  }, [currentBook, findChapter, getBookTime]);
 
   const value: PlayerContextType = {
     currentBook,

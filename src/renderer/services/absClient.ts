@@ -11,6 +11,7 @@ import type {
   Author,
   Narrator,
 } from '../types/abs';
+import { debug } from '../utils/debug';
 
 export class ABSClient {
   private baseUrl: string;
@@ -205,7 +206,7 @@ export class ABSClient {
       );
       return res.results;
     } catch (err) {
-      console.warn(`getSeries failed for library ${libraryId}:`, err);
+      debug(`getSeries failed for library ${libraryId}:`, err);
       return [];
     }
   }

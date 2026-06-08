@@ -27,6 +27,8 @@ export interface LibraryItem {
   author?: string;
   narrators?: string[];
   coverPath?: string;
+  addedAt?: number;
+  updatedAt?: number;
   media: {
     duration: number;
     size: number;

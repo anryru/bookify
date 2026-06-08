@@ -12,6 +12,7 @@ import { ProgressTracker } from '../services/progressTracker';
 import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
+import { debug } from '../utils/debug';
 
 export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
@@ -159,7 +160,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       // Auto-advance to next track
-      console.log(`Track ${loadedIdx + 1}/${tracks.length} ended, advancing to track ${nextIdx + 1}/${tracks.length}`);
+      debug(`Track ${loadedIdx + 1}/${tracks.length} ended, advancing to track ${nextIdx + 1}/${tracks.length}`);
       currentTrackIndexRef.current = nextIdx;
       loadedTrackIndexRef.current = nextIdx;
       const nextTrack = tracks[nextIdx];
@@ -242,7 +243,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // Start playback session — try HLS first, fallback to direct play
       let playResponse = await client.playItem(book.id);
-      console.log('playItem (HLS attempt):', {
+      debug('playItem (HLS attempt):', {
         playMethod: playResponse.playMethod,
         streamUrl: playResponse.streamUrl,
         stream: playResponse.stream,
@@ -253,7 +254,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // If no streamUrl, retry with forceDirectPlay for direct play fallback
       if (!playResponse.streamUrl && !playResponse.audioTracks?.length) {
         playResponse = await client.playItem(book.id, { forceDirectPlay: true });
-        console.log('playItem (direct play fallback):', {
+        debug('playItem (direct play fallback):', {
           playMethod: playResponse.playMethod,
           streamUrl: playResponse.streamUrl,
           trackCount: playResponse.audioTracks?.length,
@@ -309,7 +310,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // Always fetch fresh progress from server for this book
       const serverProgress = await client.getProgress(book.id);
-      console.log('playBook:', { resumeTime, playResponseCurrentTime: playResponse.currentTime, serverProgressCurrentTime: serverProgress?.currentTime, bookProgress: book.progress?.currentTime });
+      debug('playBook:', { resumeTime, playResponseCurrentTime: playResponse.currentTime, serverProgressCurrentTime: serverProgress?.currentTime, bookProgress: book.progress?.currentTime });
 
       if (streamUrl) {
         // HLS streaming — whole book in one stream
@@ -328,7 +329,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (!timeToResume || timeToResume <= 0) {
           timeToResume = fullBook.progress?.currentTime ?? undefined;
         }
-        console.log('Direct play timeToResume:', timeToResume);
+        debug('Direct play timeToResume:', timeToResume);
 
         let trackIndex = 0;
         let localSeekTime: number | undefined;
@@ -345,12 +346,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         loadedTrackIndexRef.current = trackIndex;
         const track = audioTracks[trackIndex];
         const trackUrl = buildTrackUrl(track);
-        console.log(`Direct play: track ${trackIndex}/${audioTracks.length}, localSeek=${localSeekTime?.toFixed(1)}, url=${trackUrl.slice(0, 60)}`);
+        debug(`Direct play: track ${trackIndex}/${audioTracks.length}, localSeek=${localSeekTime?.toFixed(1)}, url=${trackUrl.slice(0, 60)}`);
         engine.loadStream(trackUrl);
 
         // Set duration from response
         const totalDuration = playResponse.duration || fullBook.media.duration || 0;
-        console.log('Direct play duration:', { playResponseDuration: playResponse.duration, bookMediaDuration: fullBook.media.duration, totalDuration, trackCount: audioTracks.length });
+        debug('Direct play duration:', { playResponseDuration: playResponse.duration, bookMediaDuration: fullBook.media.duration, totalDuration, trackCount: audioTracks.length });
         setDuration(totalDuration);
 
         // Seek within the track
@@ -503,7 +504,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
           ? tracks[trackIdx].contentUrl
           : `${c!.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
-        console.log(`Switching to track ${trackIdx + 1}/${tracks.length}, localTime=${localTime.toFixed(1)}`);
+        debug(`Switching to track ${trackIdx + 1}/${tracks.length}, localTime=${localTime.toFixed(1)}`);
 
         engine.loadStream(trackUrl);
         engine.setPlaybackRate(playbackRateRef.current);

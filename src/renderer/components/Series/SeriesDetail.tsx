@@ -106,11 +106,11 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     [sortedBooks]
   );
 
-  const isCurrentBookInSeries =
-    currentBook && queueActive && seriesBookIds.has(currentBook.id);
+  const canResume =
+    currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying;
 
   const handlePlayAll = async () => {
-    if (currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying) {
+    if (canResume) {
       const resumeTime = currentBook.progress?.currentTime;
       await playBook(currentBook, resumeTime);
     } else {
@@ -124,8 +124,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     }
   };
 
-  const showResume =
-    currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying;
+  const showResume = canResume;
 
   return (
     <div style={ROOT_STYLE}>

@@ -4,6 +4,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type ReactNode,
 } from 'react';
 import { useAuth } from './AuthContext';
@@ -52,6 +53,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const userRef = useRef(user);
+  useEffect(() => { userRef.current = user; }, [user]);
+
   const loadData = useCallback(async () => {
     if (!client) return;
 
@@ -78,10 +82,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
       // Build recentlyAdded: sort by addedAt if available, otherwise by duration
       const sorted = [...allBooks].sort((a, b) => {
-        const aAdded = (a as unknown as Record<string, unknown>).addedAt;
-        const bAdded = (b as unknown as Record<string, unknown>).addedAt;
-        if (typeof aAdded === 'number' && typeof bAdded === 'number') {
-          return bAdded - aAdded;
+        if (typeof a.addedAt === 'number' && typeof b.addedAt === 'number') {
+          return b.addedAt - a.addedAt;
         }
         return b.media.duration - a.media.duration;
       });
@@ -95,10 +97,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setSeries(seriesResults.flat());
       setCollections(allCollections);
 
-      // Build bookmarks map from user data
-      if (user?.bookmarks) {
+      // Build bookmarks map from latest user data via ref
+      const currentUser = userRef.current;
+      if (currentUser?.bookmarks) {
         const bmMap: Record<string, AudioBookmark[]> = {};
-        for (const bm of user.bookmarks) {
+        for (const bm of currentUser.bookmarks) {
           if (!bmMap[bm.libraryItemId]) {
             bmMap[bm.libraryItemId] = [];
           }
@@ -112,7 +115,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [client, user]);
+  }, [client]);
 
   const refresh = useCallback(async () => {
     await loadData();

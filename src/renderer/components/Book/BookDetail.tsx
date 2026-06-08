@@ -203,10 +203,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
             color: activeTab === 'bookmarks' ? '#1db954' : '#aaaaaa',
             borderBottom: activeTab === 'bookmarks' ? '2px solid #1db954' : '2px solid transparent',
           }}
-          onClick={() => {
-            setActiveTab('bookmarks');
-            refreshBookmarks();
-          }}
+          onClick={() => setActiveTab('bookmarks')}
         >
           {t('book.bookmarks')}
         </button>

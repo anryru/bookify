@@ -1,4 +1,5 @@
 import Hls from 'hls.js';
+import { debug } from '../utils/debug';
 
 export class AudioEngine {
   private hls: Hls | null = null;
@@ -16,7 +17,7 @@ export class AudioEngine {
 
   private setupAudioListeners(): void {
     this.audio.addEventListener('canplay', () => {
-      console.log('Audio canplay, duration:', this.audio.duration);
+      debug('Audio canplay, duration:', this.audio.duration);
     });
     this.audio.addEventListener('timeupdate', () => {
       this.timeUpdateCallback?.(this.audio.currentTime);

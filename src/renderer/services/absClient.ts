@@ -211,13 +211,15 @@ export class ABSClient {
     }
   }
 
-  async getCollections(): Promise<Collection[]> {
+  async getCollections(libraryId?: string): Promise<Collection[]> {
     try {
-      const res = await this.request<{ results: Collection[] }>(
-        '/api/collections?limit=1000'
-      );
+      const path = libraryId
+        ? `/api/libraries/${libraryId}/collections?limit=1000`
+        : '/api/collections?limit=1000';
+      const res = await this.request<{ results: Collection[] }>(path);
       return res.results;
-    } catch {
+    } catch (err) {
+      debug(`getCollections failed:`, err);
       return [];
     }
   }

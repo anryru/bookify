@@ -89,13 +89,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       });
       setRecentlyAdded(sorted);
 
-      // Fetch series (per book library) and collections in parallel
-      const [seriesResults, allCollections] = await Promise.all([
+      // Fetch series and collections (per book library) in parallel
+      const [seriesResults, collectionResults] = await Promise.all([
         Promise.all(bookLibraries.map((lib) => client.getSeries(lib.id))),
-        client.getCollections(),
+        Promise.all(bookLibraries.map((lib) => client.getCollections(lib.id))),
       ]);
       setSeries(seriesResults.flat());
-      setCollections(allCollections);
+      setCollections(collectionResults.flat());
 
       // Build bookmarks map from latest user data via ref
       const currentUser = userRef.current;

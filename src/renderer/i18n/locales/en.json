@@ -86,6 +86,14 @@
     "resumeSeries": "Resume Series",
     "pauseSeries": "Pause Series"
   },
+  "collections": {
+    "title": "Collections",
+    "empty": "No collections in your library",
+    "back": "Back to Collections",
+    "playAll": "Play All",
+    "resumeCollection": "Resume Collection",
+    "pauseCollection": "Pause Collection"
+  },
   "settings": {
     "title": "Settings",
     "server": "Server",

@@ -9,8 +9,10 @@ import { BookList } from './components/Book/BookList';
 import { BookDetail } from './components/Book/BookDetail';
 import { SeriesPage } from './components/Series/SeriesPage';
 import { SeriesDetail } from './components/Series/SeriesDetail';
+import { CollectionPage } from './components/Collection/CollectionPage';
+import { CollectionDetail } from './components/Collection/CollectionDetail';
 import './i18n';
-import type { LibraryItem, Series } from './types/abs';
+import type { LibraryItem, Series, Collection } from './types/abs';
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -18,6 +20,7 @@ function AppContent() {
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
+  const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
 
   if (isLoading) {
     return (
@@ -43,11 +46,17 @@ function AppContent() {
     setActiveView(view);
     setSelectedBook(null);
     setSelectedSeries(null);
+    setSelectedCollection(null);
   };
 
   const handleSeriesClick = (series: Series) => {
     setSelectedSeries(series);
     setActiveView('series-detail');
+  };
+
+  const handleCollectionClick = (collection: Collection) => {
+    setSelectedCollection(collection);
+    setActiveView('collection-detail');
   };
 
   const renderContent = () => {
@@ -89,6 +98,19 @@ function AppContent() {
           );
         }
         return <SeriesPage onSeriesClick={handleSeriesClick} />;
+      case 'collections':
+        return <CollectionPage onCollectionClick={handleCollectionClick} />;
+      case 'collection-detail':
+        if (selectedCollection) {
+          return (
+            <CollectionDetail
+              collection={selectedCollection}
+              onBack={() => setActiveView('collections')}
+              onBookClick={handleBookClick}
+            />
+          );
+        }
+        return <CollectionPage onCollectionClick={handleCollectionClick} />;
       default:
         return (
           <div style={{ padding: 40, color: '#aaa', textAlign: 'center' }}>

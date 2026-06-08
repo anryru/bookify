@@ -86,6 +86,14 @@
     "resumeSeries": "Продолжить серию",
     "pauseSeries": "Пауза"
   },
+  "collections": {
+    "title": "Коллекции",
+    "empty": "Нет коллекций в вашей библиотеке",
+    "back": "Назад к коллекциям",
+    "playAll": "Слушать все",
+    "resumeCollection": "Продолжить коллекцию",
+    "pauseCollection": "Пауза"
+  },
   "settings": {
     "title": "Настройки",
     "server": "Сервер",

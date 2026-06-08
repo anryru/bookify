@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
+import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { SeriesCover } from './SeriesCover';
 import { BookList } from '../Book/BookList';
@@ -75,17 +76,20 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
   const { t } = useTranslation();
   const { playBook, playQueue, pause, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
   const { books: libraryBooks } = useLibrary();
+  const { user } = useAuth();
 
-  // Build a map of progress from full library items (series.books are minified — no progress)
+  // Build a progress map from user.mediaProgress (library items are minified — no progress)
   const progressMap = useMemo(
     () => {
       const m = new Map<string, LibraryItem['progress']>();
-      for (const b of libraryBooks) {
-        if (b.progress) m.set(b.id, b.progress);
+      if (user?.mediaProgress) {
+        for (const mp of user.mediaProgress) {
+          m.set(mp.libraryItemId, mp);
+        }
       }
       return m;
     },
-    [libraryBooks]
+    [user]
   );
 
   const getBookSequence = (book: LibraryItem): number => {

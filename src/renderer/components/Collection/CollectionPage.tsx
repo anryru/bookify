@@ -52,11 +52,11 @@ export function CollectionPage({ onCollectionClick }: CollectionPageProps) {
   const { collections } = useLibrary();
 
   const sortedCollections = useMemo(
-    () => [...collections].sort((a, b) => a.name.localeCompare(b.name)),
+    () => [...(collections ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
     [collections]
   );
 
-  if (collections.length === 0) {
+  if (!collections || collections.length === 0) {
     return (
       <div style={ROOT_STYLE}>
         <h1 style={TITLE_STYLE}>{t('collections.title', 'Collections')}</h1>

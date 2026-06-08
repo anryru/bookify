@@ -90,9 +90,9 @@ export function SeriesCover({ books, size = 160 }: SeriesCoverProps) {
           paddingLeft: 2,
         }}
       >
-        {covers.slice(1).map((cover, i) => (
+        {covers.slice(1).map((cover) => (
           <div
-            key={i}
+            key={cover}
             style={{
               width: '100%',
               height: stackBookHeight,

@@ -34,6 +34,11 @@ export interface LibraryItem {
     chapters: Chapter[];
     displayAuthor?: string;
     displayTitle?: string;
+    metadata?: {
+      title?: string;
+      authorName?: string;
+      seriesName?: string;
+    };
   };
   series?: { id: string; name: string; sequence?: string }[];
   tags?: string[];

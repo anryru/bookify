@@ -13,9 +13,9 @@ import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 
-type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
+export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
-const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+export const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2];
 
 interface PlayerState {
   currentBook: LibraryItem | null;
@@ -447,10 +447,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ? book.progress.currentTime
         : undefined;
 
-      setCurrentBook(book);
-      await playBook(book, resumeTime);
+      try {
+        await playBook(book, resumeTime);
+      } catch (err) {
+        console.error('playQueue failed:', err);
+        clearQueue();
+        throw err;
+      }
     },
-    [playBook, updateQueueState]
+    [playBook, updateQueueState, clearQueue]
   );
 
   const pause = useCallback(() => {

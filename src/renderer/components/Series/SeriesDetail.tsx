@@ -79,7 +79,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
       const n = parseFloat(seq);
       if (!isNaN(n)) return n;
     }
-    const seriesName = (book.media as any)?.metadata?.seriesName ?? '';
+    const seriesName = book.media.metadata?.seriesName ?? '';
     const match = seriesName.match(/#(\d+(?:\.\d+)?)/);
     if (match) {
       const n = parseFloat(match[1]);
@@ -94,23 +94,26 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
         const aSeq = getBookSequence(a);
         const bSeq = getBookSequence(b);
         if (aSeq !== bSeq) return aSeq - bSeq;
-        const aName = a.name ?? (a.media as any)?.metadata?.title ?? '';
-        const bName = b.name ?? (b.media as any)?.metadata?.title ?? '';
+        const aName = a.media.metadata?.title ?? a.name;
+        const bName = b.media.metadata?.title ?? b.name;
         return aName.localeCompare(bName);
       }),
     [series.books]
   );
 
+  const seriesBookIds = useMemo(
+    () => new Set(sortedBooks.map((b) => b.id)),
+    [sortedBooks]
+  );
+
   const isCurrentBookInSeries =
-    currentBook && queueActive && queueBookIds.includes(currentBook.id);
+    currentBook && queueActive && seriesBookIds.has(currentBook.id);
 
   const handlePlayAll = async () => {
-    if (isCurrentBookInSeries && !isPlaying) {
-      // Resume paused book in series
+    if (currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying) {
       const resumeTime = currentBook.progress?.currentTime;
       await playBook(currentBook, resumeTime);
     } else {
-      // Start series from the beginning (or first unfinished)
       const firstUnfinished = sortedBooks.find(
         (b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0
       );
@@ -121,7 +124,8 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     }
   };
 
-  const showResume = isCurrentBookInSeries && !isPlaying;
+  const showResume =
+    currentBook && queueActive && seriesBookIds.has(currentBook.id) && !isPlaying;
 
   return (
     <div style={ROOT_STYLE}>
@@ -150,7 +154,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
         getBookNumber={(book) => {
           const seq = book.series?.[0]?.sequence;
           if (seq !== undefined && seq !== '') return seq;
-          const seriesName = (book.media as any)?.metadata?.seriesName ?? '';
+          const seriesName = book.media.metadata?.seriesName ?? '';
           const match = seriesName.match(/#(\d+(?:\.\d+)?)/);
           if (match) return match[1];
           return undefined;

@@ -107,9 +107,9 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   const { playBook } = usePlayer();
 
   const coverUrl = client?.getItemCoverUrl(book.id, 200);
-  const duration = book.media?.duration ?? 0;
+  const duration = book.media.duration;
   const progress = book.progress;
-  const title = book.name ?? (book.media as any)?.metadata?.title ?? 'Unknown';
+  const title = book.media.metadata?.title ?? book.name;
 
   const resumeTime =
     progress && !progress.isFinished ? progress.currentTime : 0;
@@ -169,8 +169,8 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
       <h3 style={titleStyle} title={title}>
         {title}
       </h3>
-      <p style={authorStyle} title={book.author ?? (book.media as any)?.metadata?.authorName ?? ''}>
-        {book.author ?? (book.media as any)?.metadata?.authorName ?? ''}
+      <p style={authorStyle} title={book.author ?? book.media.metadata?.authorName ?? ''}>
+        {book.author ?? book.media.metadata?.authorName ?? ''}
       </p>
       <p style={durationStyle}>{formatDuration(duration)}</p>
       {progress && (

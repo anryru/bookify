@@ -204,7 +204,8 @@ export class ABSClient {
         `/api/libraries/${libraryId}/series?limit=1000`
       );
       return res.results;
-    } catch {
+    } catch (err) {
+      console.warn(`getSeries failed for library ${libraryId}:`, err);
       return [];
     }
   }

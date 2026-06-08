@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLibrary } from '../../context/LibraryContext';
@@ -50,6 +51,11 @@ export function SeriesPage({ onSeriesClick }: SeriesPageProps) {
   const { t } = useTranslation();
   const { series } = useLibrary();
 
+  const sortedSeries = useMemo(
+    () => [...series].sort((a, b) => a.name.localeCompare(b.name)),
+    [series]
+  );
+
   if (series.length === 0) {
     return (
       <div style={ROOT_STYLE}>
@@ -63,9 +69,7 @@ export function SeriesPage({ onSeriesClick }: SeriesPageProps) {
     <div style={ROOT_STYLE}>
       <h1 style={TITLE_STYLE}>{t('series.title', 'Series')}</h1>
       <div style={GRID_STYLE}>
-        {series
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((s) => (
+        {sortedSeries.map((s) => (
             <div
               key={s.id}
               style={CARD_STYLE}

@@ -26,11 +26,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   // Get bookmarks for this book from LibraryContext
   const bookmarks = allBookmarks[book.id] ?? [];
 
-  // Refresh bookmarks on mount, tab switch, and poll every 2s when bookmarks tab is active
-  useEffect(() => {
-    refreshBookmarks();
-  }, [refreshBookmarks]);
-
+  // Poll every 2s when bookmarks tab is active
   useEffect(() => {
     if (activeTab !== 'bookmarks') return;
     const id = setInterval(refreshBookmarks, 2000);

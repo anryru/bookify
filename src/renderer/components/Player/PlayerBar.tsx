@@ -1,11 +1,9 @@
 import { useCallback, useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePlayer } from '../../context/PlayerContext';
+import { usePlayer, PLAYBACK_RATES } from '../../context/PlayerContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { formatTime } from '../../utils/formatTime';
-
-const PLAYBACK_RATES = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2] as const;
 
 const BAR_STYLE: React.CSSProperties = {
   position: 'fixed',

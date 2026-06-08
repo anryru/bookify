@@ -97,11 +97,6 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
         .map((b) => {
           const progress = b.progress ?? progressMap.get(b.id);
           return progress ? { ...b, progress } : b;
-        })
-        .sort((a, b) => {
-          const aName = a.media.metadata?.title ?? a.name;
-          const bName = b.media.metadata?.title ?? b.name;
-          return aName.localeCompare(bName);
         }),
     [collection.books, progressMap]
   );
@@ -190,6 +185,7 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
       <BookList
         books={sortedBooks}
         onBookClick={onBookClick}
+        getBookNumber={(_book, index) => index + 1}
       />
     </div>
   );

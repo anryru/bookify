@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
+import { useLibrary } from '../../context/LibraryContext';
 import { SeriesCover } from './SeriesCover';
 import { BookList } from '../Book/BookList';
 import type { Series, LibraryItem } from '../../types/abs';
@@ -72,6 +73,19 @@ const PLAY_ALL_STYLE: React.CSSProperties = {
 export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps) {
   const { t } = useTranslation();
   const { playBook, playQueue, pause, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
+  const { books: libraryBooks } = useLibrary();
+
+  // Build a map of progress from full library items (series.books are minified — no progress)
+  const progressMap = useMemo(
+    () => {
+      const m = new Map<string, LibraryItem['progress']>();
+      for (const b of libraryBooks) {
+        if (b.progress) m.set(b.id, b.progress);
+      }
+      return m;
+    },
+    [libraryBooks]
+  );
 
   const getBookSequence = (book: LibraryItem): number => {
     const seq = book.series?.[0]?.sequence;
@@ -90,15 +104,21 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
 
   const sortedBooks = useMemo(
     () =>
-      [...(series.books ?? [])].sort((a, b) => {
-        const aSeq = getBookSequence(a);
-        const bSeq = getBookSequence(b);
-        if (aSeq !== bSeq) return aSeq - bSeq;
-        const aName = a.media.metadata?.title ?? a.name;
-        const bName = b.media.metadata?.title ?? b.name;
-        return aName.localeCompare(bName);
-      }),
-    [series.books]
+      [...(series.books ?? [])]
+        .map((b) => {
+          // Enrich with progress from full library items
+          const progress = b.progress ?? progressMap.get(b.id);
+          return progress ? { ...b, progress } : b;
+        })
+        .sort((a, b) => {
+          const aSeq = getBookSequence(a);
+          const bSeq = getBookSequence(b);
+          if (aSeq !== bSeq) return aSeq - bSeq;
+          const aName = a.media.metadata?.title ?? a.name;
+          const bName = b.media.metadata?.title ?? b.name;
+          return aName.localeCompare(bName);
+        }),
+    [series.books, progressMap]
   );
 
   const seriesBookIds = useMemo(

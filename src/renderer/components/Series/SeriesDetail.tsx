@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { SeriesCover } from './SeriesCover';
 import { BookList } from '../Book/BookList';
 import type { Series, LibraryItem } from '../../types/abs';
+import { debug } from '../../utils/debug';
 
 interface SeriesDetailProps {
   series: Series;
@@ -137,6 +138,25 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
   );
 
   const showResume = isInSeries || hasProgress;
+
+  useMemo(() => {
+    const booksWithProgress = sortedBooks
+      .filter((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0)
+      .map((b) => ({ id: b.id, name: b.name, currentTime: b.progress!.currentTime, isFinished: b.progress!.isFinished }));
+    debug('SeriesDetail:', {
+      seriesName: series.name,
+      sortedCount: sortedBooks.length,
+      hasProgress,
+      isInSeries,
+      isPlaying,
+      queueActive,
+      currentBookId: currentBook?.id,
+      showResume,
+      progressMapSize: progressMap.size,
+      libraryBooksCount: libraryBooks.length,
+      booksWithProgress,
+    });
+  }, [showResume, hasProgress, isInSeries, isPlaying, queueActive, currentBook, sortedBooks, series.name, progressMap.size, libraryBooks.length]);
 
   const handlePlayAll = async () => {
     if (isInSeries && isPlaying) {

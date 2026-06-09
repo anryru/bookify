@@ -11,8 +11,12 @@ import { SeriesPage } from './components/Series/SeriesPage';
 import { SeriesDetail } from './components/Series/SeriesDetail';
 import { CollectionPage } from './components/Collection/CollectionPage';
 import { CollectionDetail } from './components/Collection/CollectionDetail';
+import { AuthorsPage } from './components/Author/AuthorsPage';
+import { AuthorDetail } from './components/Author/AuthorDetail';
+import { NarratorsPage } from './components/Narrator/NarratorsPage';
+import { NarratorDetail } from './components/Narrator/NarratorDetail';
 import './i18n';
-import type { LibraryItem, Series, Collection } from './types/abs';
+import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -21,6 +25,8 @@ function AppContent() {
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
   const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
+  const [selectedAuthor, setSelectedAuthor] = useState<Author | null>(null);
+  const [selectedNarrator, setSelectedNarrator] = useState<Narrator | null>(null);
 
   if (isLoading) {
     return (
@@ -47,6 +53,13 @@ function AppContent() {
     setSelectedBook(null);
     setSelectedSeries(null);
     setSelectedCollection(null);
+    setSelectedAuthor(null);
+    setSelectedNarrator(null);
+  };
+
+  const handleNarratorClick = (narrator: Narrator) => {
+    setSelectedNarrator(narrator);
+    setActiveView('narrator-detail');
   };
 
   const handleSeriesClick = (series: Series) => {
@@ -57,6 +70,11 @@ function AppContent() {
   const handleCollectionClick = (collection: Collection) => {
     setSelectedCollection(collection);
     setActiveView('collection-detail');
+  };
+
+  const handleAuthorClick = (author: Author) => {
+    setSelectedAuthor(author);
+    setActiveView('author-detail');
   };
 
   const renderContent = () => {
@@ -111,6 +129,32 @@ function AppContent() {
           );
         }
         return <CollectionPage onCollectionClick={handleCollectionClick} />;
+      case 'authors':
+        return <AuthorsPage onAuthorClick={handleAuthorClick} />;
+      case 'author-detail':
+        if (selectedAuthor) {
+          return (
+            <AuthorDetail
+              author={selectedAuthor}
+              onBack={() => setActiveView('authors')}
+              onBookClick={handleBookClick}
+            />
+          );
+        }
+        return <AuthorsPage onAuthorClick={handleAuthorClick} />;
+      case 'narrators':
+        return <NarratorsPage onNarratorClick={handleNarratorClick} />;
+      case 'narrator-detail':
+        if (selectedNarrator) {
+          return (
+            <NarratorDetail
+              narrator={selectedNarrator}
+              onBack={() => setActiveView('narrators')}
+              onBookClick={handleBookClick}
+            />
+          );
+        }
+        return <NarratorsPage onNarratorClick={handleNarratorClick} />;
       default:
         return (
           <div style={{ padding: 40, color: '#aaa', textAlign: 'center' }}>

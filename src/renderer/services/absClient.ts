@@ -240,13 +240,33 @@ export class ABSClient {
     }
   }
 
-  async getAuthors(): Promise<Author[]> {
-    const res = await this.request<{ authors: Author[] }>('/api/authors');
-    return res.authors;
+  async getAuthors(libraryId: string): Promise<Author[]> {
+    try {
+      const res = await this.request<{ authors: Author[] }>(
+        `/api/libraries/${libraryId}/authors`
+      );
+      return res.authors;
+    } catch (err) {
+      debug(`getAuthors failed for library ${libraryId}:`, err);
+      return [];
+    }
   }
 
-  async getNarrators(): Promise<Narrator[]> {
-    const res = await this.request<{ narrators: Narrator[] }>('/api/narrators');
-    return res.narrators;
+  async getNarrators(libraryId: string): Promise<Narrator[]> {
+    try {
+      const res = await this.request<{ narrators: Narrator[] }>(
+        `/api/libraries/${libraryId}/narrators`
+      );
+      return res.narrators;
+    } catch (err) {
+      debug(`getNarrators failed for library ${libraryId}:`, err);
+      return [];
+    }
   }
+
+  getAuthorImageUrl(authorId: string, ts?: number): string {
+    const baseUrl = this.baseUrl.replace(/\/+$/, '');
+    return `${baseUrl}/api/authors/${authorId}/image${ts ? `?ts=${ts}` : ''}`;
+  }
+
 }

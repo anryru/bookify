@@ -13,6 +13,8 @@ import type {
   LibraryItem,
   Series,
   Collection,
+  Author,
+  Narrator,
   AudioBookmark,
 } from '../types/abs';
 
@@ -21,6 +23,8 @@ interface LibraryContextType {
   books: LibraryItem[];
   series: Series[];
   collections: Collection[];
+  authors: Author[];
+  narrators: Narrator[];
   inProgress: LibraryItem[];
   recentlyAdded: LibraryItem[];
   bookmarks: Record<string, AudioBookmark[]>;
@@ -47,6 +51,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [books, setBooks] = useState<LibraryItem[]>([]);
   const [series, setSeries] = useState<Series[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [authors, setAuthors] = useState<Author[]>([]);
+  const [narrators, setNarrators] = useState<Narrator[]>([]);
   const [inProgress, setInProgress] = useState<LibraryItem[]>([]);
   const [recentlyAdded, setRecentlyAdded] = useState<LibraryItem[]>([]);
   const [bookmarks, setBookmarks] = useState<Record<string, AudioBookmark[]>>({});
@@ -89,13 +95,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       });
       setRecentlyAdded(sorted);
 
-      // Fetch series and collections (per book library) in parallel
-      const [seriesResults, collectionResults] = await Promise.all([
+      // Fetch series, collections, authors, narrators (per book library) in parallel
+      const [seriesResults, collectionResults, authorResults, narratorResults] = await Promise.all([
         Promise.all(bookLibraries.map((lib) => client.getSeries(lib.id))),
         Promise.all(bookLibraries.map((lib) => client.getCollections(lib.id))),
+        Promise.all(bookLibraries.map((lib) => client.getAuthors(lib.id))),
+        Promise.all(bookLibraries.map((lib) => client.getNarrators(lib.id))),
       ]);
       setSeries(seriesResults.flat());
       setCollections(collectionResults.flat());
+      setAuthors(authorResults.flat());
+      setNarrators(narratorResults.flat());
 
       // Build bookmarks map from latest user data via ref
       const currentUser = userRef.current;
@@ -146,6 +156,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setBooks([]);
       setSeries([]);
       setCollections([]);
+      setAuthors([]);
+      setNarrators([]);
       setInProgress([]);
       setRecentlyAdded([]);
       setBookmarks({});
@@ -158,6 +170,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     books,
     series,
     collections,
+    authors,
+    narrators,
     inProgress,
     recentlyAdded,
     bookmarks,

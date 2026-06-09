@@ -94,6 +94,20 @@
     "resumeCollection": "Resume Collection",
     "pauseCollection": "Pause Collection"
   },
+  "authors": {
+    "title": "Authors",
+    "empty": "No authors in your library",
+    "back": "Back to Authors",
+    "playAll": "Play All",
+    "pause": "Pause"
+  },
+  "narrators": {
+    "title": "Narrators",
+    "empty": "No narrators in your library",
+    "back": "Back to Narrators",
+    "playAll": "Play All",
+    "pause": "Pause"
+  },
   "settings": {
     "title": "Settings",
     "server": "Server",

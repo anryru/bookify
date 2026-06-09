@@ -39,7 +39,10 @@ export interface LibraryItem {
     metadata?: {
       title?: string;
       authorName?: string;
+      authorNameLF?: string;
       seriesName?: string;
+      narratorName?: string;
+      genres?: string[];
     };
   };
   series?: { id: string; name: string; sequence?: string }[];

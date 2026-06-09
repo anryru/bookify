@@ -40,7 +40,13 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
       setFullBook(book);
       return;
     }
-    client.getItem(book.id).then(setFullBook).catch(() => setFullBook(book));
+    let cancelled = false;
+    client.getItem(book.id).then((item) => {
+      if (!cancelled) setFullBook(item);
+    }).catch(() => {
+      if (!cancelled) setFullBook(book);
+    });
+    return () => { cancelled = true; };
   }, [client, book]);
 
   const handlePlay = useCallback(async () => {

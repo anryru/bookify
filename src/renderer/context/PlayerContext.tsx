@@ -82,6 +82,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const currentTrackIndexRef = useRef(0);
   const currentTrackStartOffsetRef = useRef(0);
   const loadedTrackIndexRef = useRef(-1); // track index that was last loaded into engine
+  const loadingTrackRef = useRef(false); // guard against concurrent loadTrackAtTime calls
   const playbackRateRef = useRef<PlaybackRate>(1);
   const volumeRef = useRef(0.8);
   const clientRef = useRef<ABSClient | null>(null);
@@ -166,10 +167,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const nextTrack = tracks[nextIdx];
       currentTrackStartOffsetRef.current = nextTrack.startOffset;
       const c = clientRef.current;
+      if (!c) {
+        debug('onEnded: client is null, stopping playback');
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        return;
+      }
 
       const trackUrl = nextTrack.contentUrl.startsWith('http')
         ? nextTrack.contentUrl
-        : `${c!.serverUrl}${nextTrack.contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
+        : `${c.serverUrl}${nextTrack.contentUrl}?token=${encodeURIComponent(c.authToken)}`;
 
       engine.loadStream(trackUrl);
       engine.setPlaybackRate(playbackRateRef.current);
@@ -481,48 +488,57 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Helper: load a specific track by absolute book time, seek to local position, and optionally resume playback
   const loadTrackAtTime = useCallback(
     async (bookTime: number, autoPlay: boolean) => {
-      const tracks = tracksRef.current;
-      const engine = engineRef.current;
-      const c = clientRef.current;
+      // Guard against concurrent calls (e.g. onEnded + seek firing simultaneously)
+      if (loadingTrackRef.current) return;
+      loadingTrackRef.current = true;
 
-      // Find which track contains this book time
-      let trackIdx = 0;
-      for (let i = tracks.length - 1; i >= 0; i--) {
-        if (bookTime >= tracks[i].startOffset) {
-          trackIdx = i;
-          break;
+      try {
+        const tracks = tracksRef.current;
+        const engine = engineRef.current;
+        const c = clientRef.current;
+        if (!c) return;
+
+        // Find which track contains this book time
+        let trackIdx = 0;
+        for (let i = tracks.length - 1; i >= 0; i--) {
+          if (bookTime >= tracks[i].startOffset) {
+            trackIdx = i;
+            break;
+          }
         }
-      }
 
-      const localTime = bookTime - tracks[trackIdx].startOffset;
-      const needsTrackChange = trackIdx !== currentTrackIndexRef.current;
+        const localTime = bookTime - tracks[trackIdx].startOffset;
+        const needsTrackChange = trackIdx !== currentTrackIndexRef.current;
 
-      currentTrackIndexRef.current = trackIdx;
-      currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
-      loadedTrackIndexRef.current = trackIdx;
+        currentTrackIndexRef.current = trackIdx;
+        currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
+        loadedTrackIndexRef.current = trackIdx;
 
-      if (needsTrackChange) {
-        const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
-          ? tracks[trackIdx].contentUrl
-          : `${c!.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c!.authToken)}`;
-        debug(`Switching to track ${trackIdx + 1}/${tracks.length}, localTime=${localTime.toFixed(1)}`);
+        if (needsTrackChange) {
+          const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
+            ? tracks[trackIdx].contentUrl
+            : `${c.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c.authToken)}`;
+          debug(`Switching to track ${trackIdx + 1}/${tracks.length}, localTime=${localTime.toFixed(1)}`);
 
-        engine.loadStream(trackUrl);
-        engine.setPlaybackRate(playbackRateRef.current);
-        engine.setVolume(volumeRef.current);
-        engine.seek(localTime);
-        setCurrentTime(bookTime);
-        setCurrentChapter(null);
+          engine.loadStream(trackUrl);
+          engine.setPlaybackRate(playbackRateRef.current);
+          engine.setVolume(volumeRef.current);
+          engine.seek(localTime);
+          setCurrentTime(bookTime);
+          setCurrentChapter(null);
 
-        if (autoPlay) {
-          await engine.play();
-          setIsPlaying(true);
-          isPlayingRef.current = true;
+          if (autoPlay) {
+            await engine.play();
+            setIsPlaying(true);
+            isPlayingRef.current = true;
+          }
+        } else {
+          engine.seek(localTime);
+          setCurrentTime(bookTime);
+          setCurrentChapter(null);
         }
-      } else {
-        engine.seek(localTime);
-        setCurrentTime(bookTime);
-        setCurrentChapter(null);
+      } finally {
+        loadingTrackRef.current = false;
       }
     },
     []

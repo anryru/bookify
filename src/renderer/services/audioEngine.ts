@@ -80,9 +80,14 @@ export class AudioEngine {
   }
 
   play(): Promise<void> {
+    if (this.destroyed || !this.audio.src) return Promise.resolve();
+    debug('play() called, readyState:', this.audio.readyState, 'src:', this.audio.src?.slice(-40));
     if (this.audio.readyState >= 3) {
       // HAVE_FUTURE_DATA or HAVE_ENOUGH_DATA — can play immediately
-      return this.audio.play().catch((err) => {
+      return this.audio.play().then(() => {
+        debug('play() immediate success');
+      }).catch((err) => {
+        debug('play() immediate failed:', err.message);
         this.errorCallback?.(err.message || 'Play failed');
       });
     }
@@ -91,7 +96,12 @@ export class AudioEngine {
       const onCanPlay = () => {
         this.audio.removeEventListener('canplay', onCanPlay);
         this.audio.removeEventListener('error', onError);
-        this.audio.play().then(resolve).catch((err) => {
+        if (this.destroyed) { resolve(); return; }
+        this.audio.play().then(() => {
+          debug('play() deferred success');
+          resolve();
+        }).catch((err) => {
+          debug('play() deferred failed:', err.message);
           this.errorCallback?.(err.message || 'Play failed');
           resolve();
         });

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
@@ -143,7 +143,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
 
   const showResume = isInSeries || hasProgress;
 
-  useMemo(() => {
+  useEffect(() => {
     const booksWithProgress = sortedBooks
       .filter((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0)
       .map((b) => ({ id: b.id, name: b.name, currentTime: b.progress!.currentTime, isFinished: b.progress!.isFinished }));

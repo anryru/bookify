@@ -30,7 +30,7 @@ export class ABSClient {
     return this.token;
   }
 
-  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  private async request<T>(path: string, options: RequestInit = {}, timeoutMs = 15000): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.token}`,
@@ -38,23 +38,39 @@ export class ABSClient {
       ...(options.headers as Record<string, string> | undefined),
     };
 
-    const response = await fetch(url, { ...options, headers });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    if (response.status === 401) {
-      throw new Error('Unauthorized');
-    }
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
 
-    if (!response.ok) {
-      let body = '';
-      try {
-        body = await response.text();
-      } catch {
-        // ignore text read failure
+      if (response.status === 401) {
+        throw new Error('Unauthorized');
       }
-      throw new Error(`HTTP ${response.status}: ${body}`);
-    }
 
-    return response.json() as Promise<T>;
+      if (!response.ok) {
+        let body = '';
+        try {
+          body = await response.text();
+        } catch {
+          // ignore text read failure
+        }
+        throw new Error(`HTTP ${response.status}: ${body}`);
+      }
+
+      return response.json() as Promise<T>;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error(`Request timeout after ${timeoutMs}ms: ${path}`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   async login(username: string, password: string): Promise<LoginResponse> {
@@ -146,7 +162,7 @@ export class ABSClient {
     await this.request(`/api/session/${sessionId}/sync`, {
       method: 'POST',
       body: JSON.stringify(data),
-    });
+    }, 5000);
   }
 
   async closeSession(
@@ -156,7 +172,7 @@ export class ABSClient {
     await this.request(`/api/session/${sessionId}/close`, {
       method: 'POST',
       body: JSON.stringify(data),
-    });
+    }, 5000);
   }
 
   async getProgress(libraryItemId: string): Promise<MediaProgress | null> {

@@ -11,6 +11,49 @@ import type {
   Author,
   Narrator,
 } from '../types/abs';
+
+export interface ListeningStats {
+  totalTime: number;
+  items: Record<string, {
+    id: string;
+    timeListening: number;
+    mediaMetadata: {
+      title: string;
+      subtitle?: string;
+      authors: { id: string; name: string }[];
+      narrators: string[];
+      series: { id: string; name: string; sequence?: string }[];
+      genres: string[];
+      publishedYear?: string;
+    };
+  }>;
+  days: Record<string, number>;
+  dayOfWeek: Record<string, number>;
+  today: number;
+  recentSessions: ListeningSession[];
+}
+
+export interface ListeningSession {
+  id: string;
+  libraryItemId: string;
+  displayTitle: string;
+  displayAuthor: string;
+  coverPath: string;
+  duration: number;
+  timeListening: number;
+  startTime: number;
+  currentTime: number;
+  startedAt: number;
+  updatedAt: number;
+  date: string;
+  dayOfWeek: string;
+  mediaPlayer: string;
+  deviceInfo: {
+    browserName: string;
+    osName: string;
+    deviceName: string;
+  };
+}
 import { debug } from '../utils/debug';
 
 export class ABSClient {
@@ -122,6 +165,7 @@ export class ABSClient {
   getItemCoverUrl(itemId: string, width = 400): string {
     return `${this.baseUrl}/api/items/${itemId}/cover?width=${width}&token=${this.token}`;
   }
+
 
   async playItem(
     itemId: string,
@@ -267,6 +311,20 @@ export class ABSClient {
   getAuthorImageUrl(authorId: string, ts?: number): string {
     const baseUrl = this.baseUrl.replace(/\/+$/, '');
     return `${baseUrl}/api/authors/${authorId}/image${ts ? `?ts=${ts}` : ''}`;
+  }
+
+  async getListeningStats(): Promise<ListeningStats> {
+    return this.request<ListeningStats>('/api/me/listening-stats');
+  }
+
+  async getListeningSessions(itemsPerPage = 10, page = 0): Promise<{
+    total: number;
+    numPages: number;
+    page: number;
+    itemsPerPage: number;
+    sessions: ListeningSession[];
+  }> {
+    return this.request(`/api/me/listening-sessions?itemsPerPage=${itemsPerPage}&page=${page}`);
   }
 
 }

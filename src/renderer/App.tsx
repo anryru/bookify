@@ -15,6 +15,8 @@ import { AuthorsPage } from './components/Author/AuthorsPage';
 import { AuthorDetail } from './components/Author/AuthorDetail';
 import { NarratorsPage } from './components/Narrator/NarratorsPage';
 import { NarratorDetail } from './components/Narrator/NarratorDetail';
+import { StatsPage } from './components/Stats/StatsPage';
+import { StatsProvider } from './context/StatsContext';
 import './i18n';
 import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
 
@@ -144,6 +146,8 @@ function AppContent() {
         return <AuthorsPage onAuthorClick={handleAuthorClick} />;
       case 'narrators':
         return <NarratorsPage onNarratorClick={handleNarratorClick} />;
+      case 'stats':
+        return <StatsPage onBookClick={handleBookClick} />;
       case 'narrator-detail':
         if (selectedNarrator) {
           return (
@@ -176,7 +180,9 @@ export default function App() {
     <AuthProvider>
       <PlayerProvider>
         <LibraryProvider>
-          <AppContent />
+          <StatsProvider>
+            <AppContent />
+          </StatsProvider>
         </LibraryProvider>
       </PlayerProvider>
     </AuthProvider>

@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
+import { useTheme } from '../../theme/ThemeContext';
 import { BookCard } from './BookCard';
 
 interface BookListProps {
@@ -9,24 +11,27 @@ interface BookListProps {
   getBookNumber?: (book: LibraryItem, index: number) => number | string | undefined;
 }
 
-const titleStyle: CSSProperties = {
-  margin: '0 0 16px 0',
-  fontSize: 20,
-  fontWeight: 600,
-  color: '#e0e0e0',
-};
-
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-  gap: 20,
-};
-
 export function BookList({ books, title, onBookClick, getBookNumber }: BookListProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  const titleStyle: CSSProperties = {
+    margin: '0 0 16px 0',
+    fontSize: theme.fonts.sizeXl,
+    fontWeight: 600,
+    color: theme.colors.textSecondary,
+  };
+
+  const gridStyle: CSSProperties = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+    gap: 20,
+  };
+
   if (books.length === 0) {
     return (
-      <div style={{ padding: '40px 0', color: '#666', textAlign: 'center', fontSize: 14 }}>
-        No items yet
+      <div style={{ padding: '40px 0', color: theme.colors.textFaint, textAlign: 'center', fontSize: theme.fonts.sizeMd }}>
+        {t('common.noItems')}
       </div>
     );
   }

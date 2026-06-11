@@ -12,7 +12,8 @@
     "close": "Закрыть",
     "back": "Назад",
     "next": "Далее",
-    "previous": "Предыдущий"
+    "previous": "Предыдущий",
+    "noItems": "Пока ничего нет"
   },
   "auth": {
     "title": "BookPlayer",
@@ -39,7 +40,11 @@
     "bookProgress": "Прогресс книги",
     "sleepTimer": "Таймер сна",
     "lyrics": "Текст",
-    "noBookPlaying": "Книга не воспроизводится"
+    "noBookPlaying": "Книга не воспроизводится",
+    "prevChapter": "Предыдущая глава",
+    "nextChapter": "Следующая глава",
+    "playPause": "Воспроизведение / Пауза",
+    "toggleProgressMode": "Переключить режим прогресса"
   },
   "sidebar": {
     "home": "Главная",
@@ -49,13 +54,16 @@
     "collections": "Коллекции",
     "authors": "Авторы",
     "narrators": "Чтецы",
-    "stats": "Статистика"
+    "stats": "Статистика",
+    "settings": "Настройки"
   },
   "home": {
     "continueListening": "Продолжить слушать",
     "recentlyAdded": "Недавно добавленные",
     "continueSeries": "Продолжить серию",
-    "explore": "Обзор"
+    "explore": "Обзор",
+    "loading": "Загрузка...",
+    "empty": "📚 Ваша библиотека пуста или ещё загружается."
   },
   "book": {
     "chapters": "Главы",
@@ -161,6 +169,9 @@
     "sliderMode": "Режим ползунка",
     "autoPause": "Автопауза",
     "interface": "Интерфейс",
+    "design": "Дизайн",
+    "designObsidian": "Obsidian",
+    "designGrimoire": "Grimoire",
     "theme": "Тема",
     "themeDark": "Тёмная",
     "themeLight": "Светлая",
@@ -176,5 +187,44 @@
     "account": "Аккаунт",
     "disconnect": "Отключиться",
     "disconnectConfirm": "Вы уверены, что хотите отключиться?"
+  },
+  "time": {
+    "hour": "ч",
+    "minute": "мин",
+    "hoursCount_one": "{{count}} час",
+    "hoursCount_few": "{{count}} часа",
+    "hoursCount_many": "{{count}} часов",
+    "minutesCount_one": "{{count}} минута",
+    "minutesCount_few": "{{count}} минуты",
+    "minutesCount_many": "{{count}} минут"
+  },
+  "calendar": {
+    "monthsShort": ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"],
+    "daysShort": ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"],
+    "day0": "Вс",
+    "day1": "Пн",
+    "day2": "Вт",
+    "day3": "Ср",
+    "day4": "Чт",
+    "day5": "Пт",
+    "day6": "Сб",
+    "month0": "Янв",
+    "month1": "Фев",
+    "month2": "Мар",
+    "month3": "Апр",
+    "month4": "Май",
+    "month5": "Июн",
+    "month6": "Июл",
+    "month7": "Авг",
+    "month8": "Сен",
+    "month9": "Окт",
+    "month10": "Ноя",
+    "month11": "Дек"
+  },
+  "booksCount": {
+    "one": "{{count}} книга",
+    "few": "{{count}} книги",
+    "many": "{{count}} книг",
+    "other": "{{count}} книг"
   }
 }

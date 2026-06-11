@@ -12,7 +12,8 @@
     "close": "Close",
     "back": "Back",
     "next": "Next",
-    "previous": "Previous"
+    "previous": "Previous",
+    "noItems": "No items yet"
   },
   "auth": {
     "title": "BookPlayer",
@@ -39,7 +40,11 @@
     "bookProgress": "Book progress",
     "sleepTimer": "Sleep timer",
     "lyrics": "Lyrics",
-    "noBookPlaying": "No book playing"
+    "noBookPlaying": "No book playing",
+    "prevChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
+    "playPause": "Play / Pause",
+    "toggleProgressMode": "Toggle progress mode"
   },
   "sidebar": {
     "home": "Home",
@@ -49,13 +54,16 @@
     "collections": "Collections",
     "authors": "Authors",
     "narrators": "Narrators",
-    "stats": "Stats"
+    "stats": "Stats",
+    "settings": "Settings"
   },
   "home": {
     "continueListening": "Continue Listening",
     "recentlyAdded": "Recently Added",
     "continueSeries": "Continue Series",
-    "explore": "Explore"
+    "explore": "Explore",
+    "loading": "Loading...",
+    "empty": "📚 Your library is empty or still loading."
   },
   "book": {
     "chapters": "Chapters",
@@ -161,6 +169,9 @@
     "sliderMode": "Slider mode",
     "autoPause": "Auto pause",
     "interface": "Interface",
+    "design": "Design",
+    "designObsidian": "Obsidian",
+    "designGrimoire": "Grimoire",
     "theme": "Theme",
     "themeDark": "Dark",
     "themeLight": "Light",
@@ -176,5 +187,40 @@
     "account": "Account",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Are you sure you want to disconnect?"
+  },
+  "time": {
+    "hour": "hr",
+    "minute": "min",
+    "hoursCount_one": "{{count}} hour",
+    "hoursCount_other": "{{count}} hours",
+    "minutesCount_one": "{{count}} minute",
+    "minutesCount_other": "{{count}} minutes"
+  },
+  "calendar": {
+    "monthsShort": ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+    "daysShort": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
+    "day0": "Sun",
+    "day1": "Mon",
+    "day2": "Tue",
+    "day3": "Wed",
+    "day4": "Thu",
+    "day5": "Fri",
+    "day6": "Sat",
+    "month0": "Jan",
+    "month1": "Feb",
+    "month2": "Mar",
+    "month3": "Apr",
+    "month4": "May",
+    "month5": "Jun",
+    "month6": "Jul",
+    "month7": "Aug",
+    "month8": "Sep",
+    "month9": "Oct",
+    "month10": "Nov",
+    "month11": "Dec"
+  },
+  "booksCount": {
+    "one": "{{count}} book",
+    "other": "{{count}} books"
   }
 }

@@ -4,14 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BookPlayer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=MedievalSharp&family=UnifrakturMaguntia&display=swap" rel="stylesheet" />
     <style>
       *, *::before, *::after { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #121212; }
+      html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: var(--theme-bg, #121212); color: var(--theme-text, #ffffff); }
       #root { height: 100%; overflow: hidden; }
       ::-webkit-scrollbar { width: 8px; }
-      ::-webkit-scrollbar-track { background: #1a1a1a; }
-      ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
-      ::-webkit-scrollbar-thumb:hover { background: #555; }
+      ::-webkit-scrollbar-track { background: var(--theme-bg-surface, #1a1a1a); }
+      ::-webkit-scrollbar-thumb { background: var(--theme-scrollbar, #444); border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: var(--theme-scrollbar-hover, #555); }
     </style>
   </head>
   <body>

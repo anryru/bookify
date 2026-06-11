@@ -12,14 +12,14 @@ export function HomePage({ onBookClick }: HomePageProps) {
   const { inProgress, recentlyAdded, loading } = useLibrary();
 
   if (loading) {
-    return <p>{t('home.loading', 'Loading...')}</p>;
+    return <p>{t('home.loading')}</p>;
   }
 
   const hasContent = inProgress.length > 0 || recentlyAdded.length > 0;
 
   if (!hasContent) {
     return (
-      <p>{t('home.empty', '\u{1F4DA} Your library is empty or still loading.')}</p>
+      <p>{t('home.empty')}</p>
     );
   }
 
@@ -27,13 +27,13 @@ export function HomePage({ onBookClick }: HomePageProps) {
     <div>
       {inProgress.length > 0 && (
         <section>
-          <h2>{t('home.continueListening', 'Continue Listening')}</h2>
+          <h2>{t('home.continueListening')}</h2>
           <BookList books={inProgress} onBookClick={onBookClick} />
         </section>
       )}
       {recentlyAdded.length > 0 && (
         <section>
-          <h2>{t('home.recentlyAdded', 'Recently Added')}</h2>
+          <h2>{t('home.recentlyAdded')}</h2>
           <BookList books={recentlyAdded} onBookClick={onBookClick} />
         </section>
       )}

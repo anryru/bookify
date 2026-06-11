@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../theme/ThemeContext';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
 import type { ListeningSession } from '../../services/absClient';
@@ -13,11 +14,11 @@ function formatMinutes(seconds: number): string {
   return `${m}`;
 }
 
-function formatHoursMin(seconds: number): string {
+function formatHoursMin(seconds: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  if (h > 0) return `${h} ч ${m} мин`;
-  return `${m} мин`;
+  if (h > 0) return `${h}${t('time.hour')} ${m}${t('time.minute')}`;
+  return `${m}${t('time.minute')}`;
 }
 
 function formatRelativeTime(timestamp: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
@@ -52,11 +53,10 @@ const HEADER_STYLE: CSSProperties = {
   marginBottom: 24,
 };
 
-const TITLE_STYLE: CSSProperties = {
-  fontSize: 28,
-  fontWeight: 700,
-  margin: '0 0 16px 0',
-  color: '#e0e0e0',
+const SECTION_TITLE_STYLE: CSSProperties = {
+  fontSize: 18,
+  fontWeight: 600,
+  margin: '24px 0 12px 0',
 };
 
 const TABS_STYLE: CSSProperties = {
@@ -64,56 +64,11 @@ const TABS_STYLE: CSSProperties = {
   gap: 8,
 };
 
-const TAB_STYLE = (active: boolean): CSSProperties => ({
-  padding: '8px 20px',
-  borderRadius: 20,
-  border: 'none',
-  fontSize: 14,
-  fontWeight: 600,
-  cursor: 'pointer',
-  background: active ? '#1db954' : '#2a2a2a',
-  color: active ? '#121212' : '#aaa',
-  transition: 'all 0.15s',
-});
-
-const SECTION_TITLE_STYLE: CSSProperties = {
-  fontSize: 18,
-  fontWeight: 600,
-  color: '#e0e0e0',
-  margin: '24px 0 12px 0',
-};
-
 const CARDS_ROW_STYLE: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
   gap: 16,
   marginBottom: 24,
-};
-
-const CARD_STYLE: CSSProperties = {
-  background: '#1a1a1a',
-  borderRadius: 12,
-  padding: 20,
-};
-
-const CARD_LABEL_STYLE: CSSProperties = {
-  fontSize: 12,
-  color: '#888',
-  marginBottom: 4,
-  textTransform: 'uppercase' as const,
-  letterSpacing: 0.5,
-};
-
-const CARD_VALUE_STYLE: CSSProperties = {
-  fontSize: 28,
-  fontWeight: 700,
-  color: '#e0e0e0',
-};
-
-const CARD_SUB_STYLE: CSSProperties = {
-  fontSize: 13,
-  color: '#666',
-  marginTop: 4,
 };
 
 const BAR_CHART_STYLE: CSSProperties = {
@@ -134,11 +89,6 @@ const BAR_WRAP_STYLE: CSSProperties = {
   justifyContent: 'flex-end',
 };
 
-const BAR_LABEL_STYLE: CSSProperties = {
-  fontSize: 11,
-  color: '#888',
-};
-
 interface StatsPageProps {
   onBookClick?: (book: LibraryItem) => void;
 }
@@ -147,6 +97,63 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   const { t } = useTranslation();
   const { stats, loading, error } = useStats();
   const { client } = useAuth();
+  const theme = useTheme();
+
+  const TITLE_STYLE: CSSProperties = {
+    fontSize: theme.fonts.size3xl,
+    fontWeight: 700,
+    margin: '0 0 16px 0',
+    color: theme.colors.textSecondary,
+  };
+
+  const SECTION_TITLE: CSSProperties = {
+    ...SECTION_TITLE_STYLE,
+    color: theme.colors.textSecondary,
+  };
+
+  const TAB_STYLE = (active: boolean): CSSProperties => ({
+    padding: '8px 20px',
+    borderRadius: 20,
+    border: 'none',
+    fontSize: theme.fonts.sizeMd,
+    fontWeight: 600,
+    cursor: 'pointer',
+    background: active ? theme.colors.accent : theme.colors.bgHover,
+    color: active ? theme.colors.accentText : theme.colors.textMuted,
+    transition: 'all 0.15s',
+  });
+
+  const CARD_STYLE: CSSProperties = {
+    background: theme.colors.bgSurface,
+    borderRadius: theme.radius.lg,
+    padding: 20,
+  };
+
+  const CARD_LABEL_STYLE: CSSProperties = {
+    fontSize: 12,
+    color: theme.colors.textMuted,
+    marginBottom: 4,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.5,
+  };
+
+  const CARD_VALUE_STYLE: CSSProperties = {
+    fontSize: theme.fonts.size2xl,
+    fontWeight: 700,
+    color: theme.colors.textSecondary,
+  };
+
+  const CARD_SUB_STYLE: CSSProperties = {
+    fontSize: theme.fonts.sizeSm,
+    color: theme.colors.textFaint,
+    marginTop: 4,
+  };
+
+  const BAR_LABEL_STYLE: CSSProperties = {
+    fontSize: theme.fonts.sizeXs,
+    color: theme.colors.textMuted,
+  };
+
   const [activeTab, setActiveTab] = useState<Tab>('week');
 
   // Period boundaries
@@ -202,10 +209,9 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       const key = d.toISOString().slice(0, 10);
-      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       days.push({
         date: d,
-        label: dayNames[d.getDay()],
+        label: t(`calendar.day${d.getDay()}`),
         seconds: stats.days[key] || 0,
         dayName: key,
       });
@@ -302,7 +308,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
     const topGenre = [...genreMap.entries()].sort((a, b) => b[1] - a[1])[0];
     const topNarrator = [...narratorMap.entries()].sort((a, b) => b[1] - a[1])[0];
     const bestMonthIdx = months.reduce((maxIdx, val, idx) => (val > months[maxIdx] ? idx : maxIdx), 0);
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = [t('calendar.month0'), t('calendar.month1'), t('calendar.month2'), t('calendar.month3'), t('calendar.month4'), t('calendar.month5'), t('calendar.month6'), t('calendar.month7'), t('calendar.month8'), t('calendar.month9'), t('calendar.month10'), t('calendar.month11')];
 
     // Get unique book IDs and their coverPaths from recent sessions
     const sessionBookIds = new Map<string, string>();
@@ -364,7 +370,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   if (loading) {
     return (
       <div style={PAGE_STYLE}>
-        <p style={{ color: '#888', fontSize: 16 }}>{t('common.loading')}</p>
+        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeLg }}>{t('common.loading')}</p>
       </div>
     );
   }
@@ -372,7 +378,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   if (error) {
     return (
       <div style={PAGE_STYLE}>
-        <p style={{ color: '#e74c3c', fontSize: 16 }}>{t('common.error')}: {error}</p>
+        <p style={{ color: theme.colors.danger, fontSize: theme.fonts.sizeLg }}>{t('common.error')}: {error}</p>
       </div>
     );
   }
@@ -380,7 +386,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   if (!stats) {
     return (
       <div style={PAGE_STYLE}>
-        <p style={{ color: '#888', fontSize: 16 }}>{t('stats.noData')}</p>
+        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeLg }}>{t('stats.noData')}</p>
       </div>
     );
   }
@@ -388,9 +394,9 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   const maxWeekSeconds = weekData ? Math.max(...weekData.days.map((d) => d.seconds), 1) : 1;
 
   const renderSessions = (sessions: ListeningSession[]) => (
-    <div style={{ background: '#1a1a1a', borderRadius: 12, overflow: 'hidden' }}>
+    <div style={{ background: theme.colors.bgSurface, borderRadius: theme.radius.lg, overflow: 'hidden' }}>
       {sessions.length === 0 && (
-        <div style={{ padding: 20, color: '#666', textAlign: 'center' }}>{t('stats.noData')}</div>
+        <div style={{ padding: 20, color: theme.colors.textFaint, textAlign: 'center' }}>{t('stats.noData')}</div>
       )}
       {sessions.slice(0, 10).map((session, idx) => {
         const coverUrl = client
@@ -404,7 +410,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
               alignItems: 'center',
               gap: 12,
               padding: '10px 16px',
-              borderBottom: idx < Math.min(sessions.length, 10) - 1 ? '1px solid #2a2a2a' : 'none',
+              borderBottom: idx < Math.min(sessions.length, 10) - 1 ? `1px solid ${theme.colors.bgHover}` : 'none',
               cursor: onBookClick ? 'pointer' : 'default',
             }}
             onClick={() => handleSessionClick(session)}
@@ -416,7 +422,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
                 style={{
                   width: 40,
                   height: 40,
-                  borderRadius: 4,
+                  borderRadius: theme.radius.sm,
                   objectFit: 'cover',
                   flexShrink: 0,
                 }}
@@ -424,17 +430,17 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
               />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14, color: '#e0e0e0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: theme.fonts.sizeMd, color: theme.colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {session.displayTitle}
               </div>
-              <div style={{ fontSize: 12, color: '#666' }}>
+              <div style={{ fontSize: 12, color: theme.colors.textFaint }}>
                 {formatRelativeTime(session.startedAt, t)}
               </div>
             </div>
-            <div style={{ fontSize: 13, color: '#888', flexShrink: 0 }}>
+            <div style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted, flexShrink: 0 }}>
               {session.timeListening < 60
                 ? `${Math.round(session.timeListening)} ${t('stats.seconds')}`
-                : formatHoursMin(session.timeListening)}
+                : formatHoursMin(session.timeListening, t)}
             </div>
           </div>
         );
@@ -469,26 +475,26 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.minutesListened')}</div>
               <div style={CARD_VALUE_STYLE}>{formatMinutes(weekData.total)}</div>
-              <div style={CARD_SUB_STYLE}>{formatHoursMin(weekData.total)}</div>
+              <div style={CARD_SUB_STYLE}>{formatHoursMin(weekData.total, t)}</div>
             </div>
           </div>
 
-          <h3 style={SECTION_TITLE_STYLE}>{t('stats.last7Days')}</h3>
-          <div style={{ background: '#1a1a1a', borderRadius: 12, padding: 20 }}>
+          <h3 style={SECTION_TITLE}>{t('stats.last7Days')}</h3>
+          <div style={{ background: theme.colors.bgSurface, borderRadius: theme.radius.lg, padding: 20 }}>
             <div style={BAR_CHART_STYLE}>
               {weekData.days.map((day) => {
                 const heightPct = maxWeekSeconds > 0 ? (day.seconds / maxWeekSeconds) * 120 : 0;
                 return (
                   <div key={day.dayName} style={BAR_WRAP_STYLE}>
-                    <div style={{ fontSize: 11, color: '#e0e0e0', fontWeight: 600 }}>
+                    <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textSecondary, fontWeight: 600 }}>
                       {day.seconds > 0 ? formatMinutes(day.seconds) : ''}
                     </div>
                     <div
                       style={{
                         width: '100%',
                         height: Math.max(heightPct, 2),
-                        backgroundColor: day.seconds > 0 ? '#1db954' : '#333',
-                        borderRadius: 4,
+                        backgroundColor: day.seconds > 0 ? theme.colors.accent : theme.colors.borderLight,
+                        borderRadius: theme.radius.sm,
                         minHeight: 2,
                       }}
                     />
@@ -502,7 +508,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
           <div style={{ ...CARDS_ROW_STYLE, marginTop: 16 }}>
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.weeklyTotal')}</div>
-              <div style={CARD_VALUE_STYLE}>{formatHoursMin(weekData.total)}</div>
+              <div style={CARD_VALUE_STYLE}>{formatHoursMin(weekData.total, t)}</div>
             </div>
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.dailyAverage')}</div>
@@ -521,7 +527,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
             </div>
           </div>
 
-          <h3 style={SECTION_TITLE_STYLE}>{t('stats.recentSessions')}</h3>
+          <h3 style={SECTION_TITLE}>{t('stats.recentSessions')}</h3>
           {renderSessions(weekSessions)}
         </>
       )}
@@ -532,7 +538,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.minutesListened')}</div>
               <div style={CARD_VALUE_STYLE}>{formatMinutes(monthData.total)}</div>
-              <div style={CARD_SUB_STYLE}>{formatHoursMin(monthData.total)}</div>
+              <div style={CARD_SUB_STYLE}>{formatHoursMin(monthData.total, t)}</div>
             </div>
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.daysListened')}</div>
@@ -547,10 +553,10 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
             </div>
           </div>
 
-          <h3 style={SECTION_TITLE_STYLE}>{t('stats.listeningTime')}</h3>
+          <h3 style={SECTION_TITLE}>{t('stats.listeningTime')}</h3>
           <MonthChart days={stats.days} />
 
-          <h3 style={SECTION_TITLE_STYLE}>{t('stats.recentSessions')}</h3>
+          <h3 style={SECTION_TITLE}>{t('stats.recentSessions')}</h3>
           {renderSessions(monthSessions)}
         </>
       )}
@@ -558,8 +564,8 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
       {activeTab === 'year' && yearData && (
         <>
           <div style={{
-            background: 'linear-gradient(135deg, #1a1a1a 0%, #0d2818 100%)',
-            borderRadius: 16,
+            background: `linear-gradient(135deg, ${theme.colors.bgSurface} 0%, ${theme.colors.bg} 100%)`,
+            borderRadius: theme.radius.xl,
             padding: 24,
             marginBottom: 24,
             position: 'relative',
@@ -573,7 +579,6 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
               for (let i = 0; i < totalCells; i++) {
                 shuffled.push(ids[i % ids.length]);
               }
-              // Fisher-Yates shuffle
               for (let i = shuffled.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
@@ -592,7 +597,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
                         key={`${r}-${cIdx}`}
                         src={client.getItemCoverUrl(itemId, 200)}
                         alt=""
-                        style={{ width: 320, height: 320, borderRadius: 4, objectFit: 'cover', flexShrink: 0, background: '#2a2a2a' }}
+                        style={{ width: 320, height: 320, borderRadius: theme.radius.sm, objectFit: 'cover', flexShrink: 0, background: theme.colors.bgHover }}
                       />
                     ))}
                   </div>
@@ -616,50 +621,50 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
               );
             })()}
             <div style={{ position: 'relative', zIndex: 1 }}>
-              <h2 style={{ fontSize: 22, fontWeight: 700, color: '#1db954', margin: '0 0 16px 0' }}>
+              <h2 style={{ fontSize: 22, fontWeight: 700, color: theme.colors.accent, margin: '0 0 16px 0' }}>
                 {t('stats.yearInReview')} {now.getFullYear()}
               </h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.booksCompleted')}</div>
-                  <div style={{ fontSize: 24, fontWeight: 700, color: '#e0e0e0' }}>{booksFinished}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.booksCompleted')}</div>
+                  <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>{booksFinished}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.totalTime')}</div>
-                  <div style={{ fontSize: 24, fontWeight: 700, color: '#e0e0e0' }}>{formatHoursMin(yearData.totalSeconds)}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.totalTime')}</div>
+                  <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>{formatHoursMin(yearData.totalSeconds, t)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.sessions')}</div>
-                  <div style={{ fontSize: 24, fontWeight: 700, color: '#e0e0e0' }}>{yearData.totalSessions}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.sessions')}</div>
+                  <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>{yearData.totalSessions}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.topNarrator')}</div>
-                  <div style={{ fontSize: 18, fontWeight: 600, color: '#e0e0e0' }}>{yearData.topNarrator}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.topNarrator')}</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: theme.colors.textSecondary }}>{yearData.topNarrator}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.topGenre')}</div>
-                  <div style={{ fontSize: 18, fontWeight: 600, color: '#e0e0e0' }}>{yearData.topGenre}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.topGenre')}</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: theme.colors.textSecondary }}>{yearData.topGenre}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.topAuthor')}</div>
-                  <div style={{ fontSize: 18, fontWeight: 600, color: '#e0e0e0' }}>{yearData.topAuthor}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.topAuthor')}</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: theme.colors.textSecondary }}>{yearData.topAuthor}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase' as const }}>{t('stats.bestMonth')}</div>
-                  <div style={{ fontSize: 24, fontWeight: 700, color: '#e0e0e0' }}>{yearData.bestMonth}</div>
+                  <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.bestMonth')}</div>
+                  <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>{yearData.bestMonth}</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <h3 style={SECTION_TITLE_STYLE}>
+          <h3 style={SECTION_TITLE}>
             {t('stats.listeningActivity')}
           </h3>
-          <div style={{ background: '#1a1a1a', borderRadius: 12, padding: 20, overflowX: 'auto' }}>
+          <div style={{ background: theme.colors.bgSurface, borderRadius: theme.radius.lg, padding: 20, overflowX: 'auto' }}>
             <HeatmapGrid data={heatmapData} activeDays={yearData.activeDays} t={t} />
           </div>
 
-          <h3 style={SECTION_TITLE_STYLE}>{t('stats.recentSessions')}</h3>
+          <h3 style={SECTION_TITLE}>{t('stats.recentSessions')}</h3>
           {renderSessions(yearSessions)}
         </>
       )}
@@ -672,6 +677,7 @@ function MonthChart({ days }: { days: Record<string, number> }) {
   const year = now.getFullYear();
   const month = now.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const theme = useTheme();
 
   const chartData: { day: number; seconds: number }[] = [];
   let maxSeconds = 0;
@@ -685,7 +691,7 @@ function MonthChart({ days }: { days: Record<string, number> }) {
   if (maxSeconds === 0) maxSeconds = 1;
 
   return (
-    <div style={{ background: '#1a1a1a', borderRadius: 12, padding: 20 }}>
+    <div style={{ background: theme.colors.bgSurface, borderRadius: theme.radius.lg, padding: 20 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120 }}>
         {chartData.map((d) => {
           const heightPct = (d.seconds / maxSeconds) * 100;
@@ -695,7 +701,7 @@ function MonthChart({ days }: { days: Record<string, number> }) {
               style={{
                 flex: 1,
                 height: Math.max(heightPct, 2),
-                backgroundColor: d.seconds > 0 ? '#1db954' : '#333',
+                backgroundColor: d.seconds > 0 ? theme.colors.accent : theme.colors.borderLight,
                 borderRadius: 2,
                 minHeight: 2,
               }}
@@ -704,8 +710,8 @@ function MonthChart({ days }: { days: Record<string, number> }) {
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-        <span style={{ fontSize: 11, color: '#666' }}>1</span>
-        <span style={{ fontSize: 11, color: '#666' }}>{daysInMonth}</span>
+        <span style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textFaint }}>1</span>
+        <span style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textFaint }}>{daysInMonth}</span>
       </div>
     </div>
   );
@@ -724,9 +730,10 @@ function parseDateStr(s: string): { year: number; month: number; day: number; do
 }
 
 function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: number; t: (key: string, opts?: Record<string, unknown>) => string }) {
-  const levelColors = ['#2a2a2a', '#0d3320', '#145230', '#1db954', '#2aff8a'];
-  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const theme = useTheme();
+  const levelColors = [theme.colors.bgHover, '#0d3320', '#145230', theme.colors.accent, '#2aff8a'];
+  const MONTH_NAMES = [t('calendar.month0'), t('calendar.month1'), t('calendar.month2'), t('calendar.month3'), t('calendar.month4'), t('calendar.month5'), t('calendar.month6'), t('calendar.month7'), t('calendar.month8'), t('calendar.month9'), t('calendar.month10'), t('calendar.month11')];
+  const DOW_LABELS = [t('calendar.day1'), t('calendar.day2'), t('calendar.day3'), t('calendar.day4'), t('calendar.day5'), t('calendar.day6'), t('calendar.day0')];
   const SHOWN = new Set([0, 6]);
   const CELL = 13;
   const GAP = 2;
@@ -803,7 +810,7 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
 
   return (
     <div>
-      <div style={{ fontSize: 12, color: '#888', marginBottom: 8 }}>
+      <div style={{ fontSize: 12, color: theme.colors.textMuted, marginBottom: 8 }}>
         {t('stats.listeningDays', { count: activeDays })}
       </div>
 
@@ -811,7 +818,7 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
         <div style={{ display: 'flex', flexDirection: 'column', gap: GAP, width: 28, flexShrink: 0 }}>
           <div style={{ height: 14 }} />
           {DOW_LABELS.map((label, i) => (
-            <div key={i} style={{ height: CELL, fontSize: 9, color: SHOWN.has(i) ? '#888' : 'transparent', lineHeight: `${CELL}px` }}>
+            <div key={i} style={{ height: CELL, fontSize: 9, color: SHOWN.has(i) ? theme.colors.textMuted : 'transparent', lineHeight: `${CELL}px` }}>
               {label}
             </div>
           ))}
@@ -820,7 +827,7 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
         <div style={{ overflowX: 'auto', flex: 1 }}>
           <div style={{ display: 'flex', gap: GAP, marginBottom: 2 }}>
             {monthLabelByWeek.map((label, i) => (
-              <div key={i} style={{ width: CELL, fontSize: 9, color: '#666', flexShrink: 0 }}>
+              <div key={i} style={{ width: CELL, fontSize: 9, color: theme.colors.textFaint, flexShrink: 0 }}>
                 {label}
               </div>
             ))}
@@ -846,11 +853,11 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: GAP, marginLeft: 8, flexShrink: 0 }}>
-          <span style={{ fontSize: 9, color: '#666', marginRight: 2 }}>{t('stats.less')}</span>
+          <span style={{ fontSize: 9, color: theme.colors.textFaint, marginRight: 2 }}>{t('stats.less')}</span>
           {levelColors.map((color, i) => (
             <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2, backgroundColor: color }} />
           ))}
-          <span style={{ fontSize: 9, color: '#666', marginLeft: 2 }}>{t('stats.more')}</span>
+          <span style={{ fontSize: 9, color: theme.colors.textFaint, marginLeft: 2 }}>{t('stats.more')}</span>
         </div>
       </div>
     </div>

@@ -1,6 +1,26 @@
 /* eslint-disable @typescript-eslint/no-empty-interface */
 import type * as CSS from 'csstype';
 
+type DesignId = 'obsidian' | 'grimoire';
+
+interface AppSettings {
+  serverUrl: string;
+  token: string;
+  userId: string;
+  username: string;
+  volume: number;
+  playbackRate: number;
+  defaultPlaybackRate: number;
+  progressMode: 'book' | 'chapter';
+  theme: 'dark' | 'light' | 'system';
+  design: DesignId;
+  language: 'en' | 'ru';
+  syncInterval: number;
+  autoPauseOnMinimize: boolean;
+  bookLyricsEnabled: boolean;
+  bookLyricsPath: string;
+}
+
 declare global {
   namespace React {
     interface CSSProperties {
@@ -11,8 +31,8 @@ declare global {
   interface Window {
     api: {
       settings: {
-        get: () => Promise<Record<string, unknown>>;
-        set: (partial: Record<string, unknown>) => Promise<void>;
+        get: () => Promise<AppSettings>;
+        set: (partial: Partial<AppSettings>) => Promise<void>;
         clear: () => Promise<void>;
       };
     };

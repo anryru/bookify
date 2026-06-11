@@ -105,10 +105,36 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return chapters.find((ch) => time >= ch.start && time < ch.end) ?? null;
   }, []);
 
+  // Load persisted settings on mount
+  useEffect(() => {
+    window.api.settings.get().then((s) => {
+      const stored = s as Partial<{
+        volume: number;
+        defaultPlaybackRate: number;
+        progressMode: 'book' | 'chapter';
+      }>;
+      if (stored.volume !== undefined) {
+        const v = Math.max(0, Math.min(1, stored.volume));
+        setVolumeState(v);
+        volumeRef.current = v;
+      }
+      if (stored.defaultPlaybackRate !== undefined) {
+        const r = stored.defaultPlaybackRate as PlaybackRate;
+        if (PLAYBACK_RATES.includes(r)) {
+          setPlaybackRate(r);
+          playbackRateRef.current = r;
+        }
+      }
+      if (stored.progressMode !== undefined) {
+        setProgressMode(stored.progressMode);
+      }
+    }).catch(() => {});
+  }, []);
+
   // Setup engine on mount
   useEffect(() => {
     const engine = engineRef.current;
-    engine.setVolume(0.8);
+    engine.setVolume(volumeRef.current);
 
     engine.onTimeUpdate((localTime) => {
       const bookTime = getBookTime(localTime);
@@ -600,6 +626,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const applyPlaybackRate = useCallback((rate: PlaybackRate) => {
     setPlaybackRate(rate);
     engineRef.current.setPlaybackRate(rate);
+    window.api.settings.set({ defaultPlaybackRate: rate }).catch(() => {});
   }, []);
 
   const cyclePlaybackRate = useCallback(() => {
@@ -616,10 +643,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const clamped = Math.max(0, Math.min(1, vol));
     setVolumeState(clamped);
     engineRef.current.setVolume(clamped);
+    window.api.settings.set({ volume: clamped }).catch(() => {});
   }, []);
 
   const toggleProgressMode = useCallback(() => {
-    setProgressMode((mode) => (mode === 'book' ? 'chapter' : 'book'));
+    setProgressMode((mode) => {
+      const next = mode === 'book' ? 'chapter' : 'book';
+      window.api.settings.set({ progressMode: next }).catch(() => {});
+      return next;
+    });
   }, []);
 
   const bookmark = useCallback(async (onCreated?: () => void) => {

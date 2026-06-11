@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { PlayerProvider } from './context/PlayerContext';
+import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import AppLayout from './components/Layout/AppLayout';
+import { GrimoireLayout } from './theme/book/GrimoireLayout';
+import { BookFooter } from './theme/book/BookFooter';
 import { HomePage } from './components/Home/HomePage';
 import { BookList } from './components/Book/BookList';
 import { BookDetail } from './components/Book/BookDetail';
@@ -17,12 +19,18 @@ import { NarratorsPage } from './components/Narrator/NarratorsPage';
 import { NarratorDetail } from './components/Narrator/NarratorDetail';
 import { StatsPage } from './components/Stats/StatsPage';
 import { StatsProvider } from './context/StatsContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
+import { SettingsPage } from './components/Settings/SettingsPage';
+import { ThemeProvider } from './theme/ThemeContext';
+import { formatTime } from './utils/formatTime';
 import './i18n';
 import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const { books, inProgress } = useLibrary();
+  const { settings } = useSettings();
+  const player = usePlayer();
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
@@ -30,11 +38,13 @@ function AppContent() {
   const [selectedAuthor, setSelectedAuthor] = useState<Author | null>(null);
   const [selectedNarrator, setSelectedNarrator] = useState<Narrator | null>(null);
 
+  const isGrimoire = settings.design === 'grimoire';
+
   if (isLoading) {
     return (
       <div style={{
         display: 'flex', justifyContent: 'center', alignItems: 'center',
-        height: '100vh', background: '#121212', color: '#fff',
+        height: '100vh', background: 'var(--theme-bg, #121212)', color: 'var(--theme-text, #fff)',
       }}>
         Loading...
       </div>
@@ -90,12 +100,12 @@ function AppContent() {
       case 'continue':
         return (
           <div style={{ padding: '24px 32px' }}>
-            <h2 style={{ color: '#e0e0e0', fontSize: 20, fontWeight: 600, margin: '0 0 16px 0' }}>
+            <h2 style={{ color: 'var(--theme-text-secondary, #e0e0e0)', fontSize: 20, fontWeight: 600, margin: '0 0 16px 0' }}>
               Continue Listening
             </h2>
             <BookList books={inProgress} onBookClick={handleBookClick} />
             {inProgress.length === 0 && (
-              <p style={{ color: '#666', fontSize: 14 }}>No books in progress</p>
+              <p style={{ color: 'var(--theme-text-muted, #666)', fontSize: 14 }}>No books in progress</p>
             )}
           </div>
         );
@@ -148,6 +158,8 @@ function AppContent() {
         return <NarratorsPage onNarratorClick={handleNarratorClick} />;
       case 'stats':
         return <StatsPage onBookClick={handleBookClick} />;
+      case 'settings':
+        return <SettingsPage />;
       case 'narrator-detail':
         if (selectedNarrator) {
           return (
@@ -161,17 +173,48 @@ function AppContent() {
         return <NarratorsPage onNarratorClick={handleNarratorClick} />;
       default:
         return (
-          <div style={{ padding: 40, color: '#aaa', textAlign: 'center' }}>
+          <div style={{ padding: 40, color: 'var(--theme-text-muted, #aaa)', textAlign: 'center' }}>
             <p style={{ fontSize: 18 }}>🚧 Coming soon</p>
           </div>
         );
     }
   };
 
+  const progress = player.duration > 0 ? player.currentTime / player.duration : 0;
+
+  const playerBar = (
+    <BookFooter
+      title={player.currentBook?.name}
+      author={player.currentBook?.media?.displayAuthor ?? player.currentBook?.author}
+      progress={progress}
+      currentTime={formatTime(player.currentTime)}
+      duration={formatTime(player.duration)}
+      isPlaying={player.isPlaying}
+      onTogglePlay={player.togglePlay}
+      onPrevChapter={player.prevChapter}
+      onNextChapter={player.nextChapter}
+      onSeek={(pct) => player.seek(pct * player.duration)}
+      progressModeIndex={player.progressMode === 'chapter' && player.currentChapter ? 0 : -1}
+      onToggleProgressMode={player.toggleProgressMode}
+    />
+  );
+
+  if (isGrimoire) {
+    return (
+      <ThemeProvider design={settings.design}>
+        <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar}>
+          {renderContent()}
+        </GrimoireLayout>
+      </ThemeProvider>
+    );
+  }
+
   return (
-    <AppLayout activeView={activeView} onNavigate={handleNavigate}>
-      {renderContent()}
-    </AppLayout>
+    <ThemeProvider design={settings.design}>
+      <AppLayout activeView={activeView} onNavigate={handleNavigate}>
+        {renderContent()}
+      </AppLayout>
+    </ThemeProvider>
   );
 }
 
@@ -181,7 +224,9 @@ export default function App() {
       <PlayerProvider>
         <LibraryProvider>
           <StatsProvider>
-            <AppContent />
+            <SettingsProvider>
+              <AppContent />
+            </SettingsProvider>
           </StatsProvider>
         </LibraryProvider>
       </PlayerProvider>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
 import { useTheme } from '../../theme/ThemeContext';
+import { useSettings } from '../../context/SettingsContext';
 import { BookCard } from './BookCard';
 
 const CARDS_PER_ROW = 6;
@@ -20,6 +21,7 @@ interface BookListProps {
 export function BookList({ books, title, onBookClick, getBookNumber, paginate }: BookListProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { settings } = useSettings();
   const [page, setPage] = useState(0);
 
   const titleStyle: CSSProperties = {
@@ -29,9 +31,16 @@ export function BookList({ books, title, onBookClick, getBookNumber, paginate }:
     color: theme.colors.textSecondary,
   };
 
-  const gridStyle: CSSProperties = paginate
-    ? { display: 'grid', gridTemplateColumns: `repeat(${CARDS_PER_ROW}, 1fr)`, gap: 20 }
-    : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 20 };
+  const isComfortable = settings.gridDensity === 'comfortable';
+
+  let gridStyle: CSSProperties;
+  if (paginate) {
+    gridStyle = { display: 'grid', gridTemplateColumns: `repeat(${CARDS_PER_ROW}, minmax(0, 1fr))`, gap: 20 };
+  } else if (isComfortable) {
+    gridStyle = { display: 'grid', gridTemplateColumns: `repeat(${CARDS_PER_ROW}, minmax(0, 1fr))`, gap: 20 };
+  } else {
+    gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 20 };
+  }
 
   const totalPages = paginate ? Math.ceil(books.length / PAGE_SIZE) : 1;
   const visibleBooks = paginate ? books.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : books;

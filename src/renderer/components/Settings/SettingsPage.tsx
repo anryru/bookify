@@ -265,6 +265,20 @@ export function SettingsPage() {
             </select>
           </div>
           <div style={ROW_STYLE}>
+            <div>
+              <span style={LABEL_STYLE}>{t('settings.gridDensity')}</span>
+              <div style={SUB_LABEL_STYLE}>
+                {settings.gridDensity === 'comfortable' ? t('settings.gridDensityComfortable') : t('settings.gridDensityCompact')}
+              </div>
+            </div>
+            <select value={settings.gridDensity}
+              onChange={(e) => updateSettings({ gridDensity: e.target.value as 'compact' | 'comfortable' })}
+              style={SELECT_STYLE}>
+              <option value="comfortable">{t('settings.gridDensityComfortable')}</option>
+              <option value="compact">{t('settings.gridDensityCompact')}</option>
+            </select>
+          </div>
+          <div style={ROW_STYLE}>
             <span style={LABEL_STYLE}>{t('settings.language')}</span>
             <select value={settings.language}
               onChange={(e) => updateSettings({ language: e.target.value as 'en' | 'ru' })}

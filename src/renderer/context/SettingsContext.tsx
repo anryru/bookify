@@ -26,6 +26,7 @@ export interface AppSettings {
   autoPauseOnMinimize: boolean;
   bookLyricsEnabled: boolean;
   bookLyricsPath: string;
+  gridDensity: 'compact' | 'comfortable';
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -44,6 +45,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoPauseOnMinimize: false,
   bookLyricsEnabled: false,
   bookLyricsPath: '',
+  gridDensity: 'comfortable',
 };
 
 interface SettingsContextValue {

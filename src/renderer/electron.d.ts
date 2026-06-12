@@ -35,6 +35,9 @@ declare global {
         set: (partial: Partial<AppSettings>) => Promise<void>;
         clear: () => Promise<void>;
       };
+      download: {
+        requestDownload: (itemId: string, serverUrl: string, token: string) => Promise<{ success: boolean; path?: string; error?: string }>;
+      };
     };
     electron: {
       minimize: () => Promise<void>;

@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld('api', {
     set: (partial: Record<string, unknown>) => ipcRenderer.invoke('settings:set', partial),
     clear: () => ipcRenderer.invoke('settings:clear'),
   },
+  download: {
+    requestDownload: (itemId: string, serverUrl: string, token: string) =>
+      ipcRenderer.invoke('download:request', itemId, serverUrl, token),
+  },
 });
 
 contextBridge.exposeInMainWorld('electron', {

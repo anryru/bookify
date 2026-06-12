@@ -88,6 +88,8 @@
     "language": "Язык",
     "description": "Описание",
     "listen": "Слушать",
+    "read": "Читать",
+    "download": "Скачать",
     "showMore": "Показать больше",
     "showLess": "Показать меньше",
     "noBookmarks": "Нет закладок",

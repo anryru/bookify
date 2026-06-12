@@ -1,5 +1,9 @@
-import { ipcMain, BrowserWindow } from 'electron';
+import { ipcMain, BrowserWindow, dialog } from 'electron';
 import { getSettings, setSettings, clearSettings } from './store';
+import * as https from 'https';
+import * as http from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('settings:get', () => getSettings());
@@ -15,5 +19,74 @@ export function registerIpcHandlers(): void {
   });
   ipcMain.handle('window:close', () => {
     BrowserWindow.getFocusedWindow()?.close();
+  });
+
+  ipcMain.handle('download:request', async (event, itemId: string, serverUrl: string, token: string) => {
+    const win = BrowserWindow.getFocusedWindow();
+    if (!win) return { success: false, error: 'No window' };
+
+    // Get download info from ABS
+    const downloadUrl = `${serverUrl.replace(/\/+$/, '')}/api/items/${itemId}/download`;
+    const fileInfo = await new Promise<{ name: string; url: string }[]>((resolve, reject) => {
+      const mod = downloadUrl.startsWith('https') ? https : http;
+      const req = mod.get(downloadUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      }, (res) => {
+        let data = '';
+        res.on('data', (chunk: Buffer) => { data += chunk; });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(data);
+            resolve(parsed.files || []);
+          } catch {
+            reject(new Error('Invalid response'));
+          }
+        });
+      });
+      req.on('error', reject);
+      req.setTimeout(15000, () => { req.destroy(); reject(new Error('Timeout')); });
+    });
+
+    if (!fileInfo.length) return { success: false, error: 'No files' };
+
+    // Ask user where to save
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      defaultPath: fileInfo[0].name,
+      filters: [{ name: 'All Files', extensions: ['*'] }],
+    });
+    if (canceled || !filePath) return { success: false, error: 'Cancelled' };
+
+    // Download the file
+    await new Promise<void>((resolve, reject) => {
+      const fileUrl = fileInfo[0].url.startsWith('http')
+        ? fileInfo[0].url
+        : `${serverUrl.replace(/\/+$/, '')}${fileInfo[0].url}`;
+      const mod = fileUrl.startsWith('https') ? https : http;
+      const req = mod.get(fileUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      }, (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          // Follow redirect
+          const redirectUrl = res.headers.location;
+          const mod2 = redirectUrl.startsWith('https') ? https : http;
+          const req2 = mod2.get(redirectUrl, (res2) => {
+            const fileStream = fs.createWriteStream(filePath);
+            res2.pipe(fileStream);
+            fileStream.on('finish', () => { fileStream.close(); resolve(); });
+            fileStream.on('error', reject);
+          });
+          req2.on('error', reject);
+          return;
+        }
+        const fileStream = fs.createWriteStream(filePath);
+        res.pipe(fileStream);
+        fileStream.on('finish', () => { fileStream.close(); resolve(); });
+        fileStream.on('error', reject);
+      });
+      req.on('error', reject);
+      req.setTimeout(60000, () => { req.destroy(); reject(new Error('Download timeout')); });
+    });
+
+    return { success: true, path: filePath });
   });
 }

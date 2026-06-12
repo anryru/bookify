@@ -88,6 +88,8 @@
     "language": "Language",
     "description": "Description",
     "listen": "Listen",
+    "read": "Read",
+    "download": "Download",
     "showMore": "Show more",
     "showLess": "Show less",
     "noBookmarks": "No bookmarks",

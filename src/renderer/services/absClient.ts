@@ -327,4 +327,16 @@ export class ABSClient {
     return this.request(`/api/me/listening-sessions?itemsPerPage=${itemsPerPage}&page=${page}`);
   }
 
+  async downloadItem(itemId: string): Promise<Array<{ name: string; url: string }>> {
+    const res = await this.request<{ files: Array<{ name: string; url: string }> }>(
+      `/api/items/${itemId}/download`,
+      { method: 'POST' }
+    );
+    return res.files;
+  }
+
+  getEbookDownloadUrl(itemId: string): string {
+    return `${this.baseUrl}/api/items/${itemId}/ebook?token=${this.token}`;
+  }
+
 }

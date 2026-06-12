@@ -21,6 +21,18 @@ export interface Library {
   displayOrder: number;
 }
 
+export interface EbookFile {
+  ino: string;
+  filename: string;
+  path: string;
+  relPath: string;
+  extension: string;
+  format: string; // 'epub' | 'pdf' | 'mobi' | 'azw3' | 'txt' | 'cbz' | string
+  addedAt: number;
+  updatedAt: number;
+  size: number;
+}
+
 export interface LibraryItem {
   id: string;
   name: string;
@@ -36,6 +48,7 @@ export interface LibraryItem {
     chapters: Chapter[];
     displayAuthor?: string;
     displayTitle?: string;
+    ebookFile?: EbookFile;
     metadata?: {
       title?: string;
       authorName?: string;

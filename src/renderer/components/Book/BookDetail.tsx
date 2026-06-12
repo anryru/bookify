@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime, formatDuration, formatSize } from '../../utils/formatTime';
 import type { LibraryItem, AudioBookmark, Chapter } from '../../types/abs';
+import { EpubReader } from '../Reader/EpubReader';
 
 interface BookDetailProps {
   book: LibraryItem;
@@ -28,6 +29,10 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   const [activeTab, setActiveTab] = useState<ActiveTab>('chapters');
   const [expanded, setExpanded] = useState(false);
   const [fullBook, setFullBook] = useState<LibraryItem>(book);
+  const [showReader, setShowReader] = useState(false);
+
+  const isEbook = !!fullBook.media?.ebookFile;
+  const ebookFormat = fullBook.media?.ebookFile?.format?.toUpperCase();
 
   const bookmarks = allBookmarks[book.id] ?? [];
 
@@ -81,6 +86,17 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
     [book, currentBook, seek, playBook]
   );
 
+  const handleDownload = useCallback(async () => {
+    if (!client) return;
+    try {
+      const serverUrl = client.serverUrl;
+      const token = client.authToken;
+      await window.api.download.requestDownload(book.id, serverUrl, token);
+    } catch {
+      // Silently ignore download errors
+    }
+  }, [client, book.id]);
+
   const handleDeleteBookmark = useCallback(
     async (time: number) => {
       if (!client) return;
@@ -106,6 +122,28 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   const isCurrentBook = currentBook?.id === book.id;
   const resumeTime = fullBook.progress?.currentTime;
   const chapters = fullBook.media.chapters ?? [];
+
+  if (showReader) {
+    return (
+      <div style={{
+        position: 'fixed', inset: 0, zIndex: 1000,
+        background: theme.colors.bg, display: 'flex', flexDirection: 'column',
+      }}>
+        <button
+          onClick={() => setShowReader(false)}
+          style={{
+            position: 'absolute', top: 12, right: 12, zIndex: 1001,
+            background: theme.colors.bgSurface, color: theme.colors.textSecondary,
+            border: `1px solid ${theme.colors.border}`, borderRadius: theme.radius.md,
+            padding: '6px 14px', cursor: 'pointer', fontSize: theme.fonts.sizeSm,
+          }}
+        >
+          ✕ Close
+        </button>
+        <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
+      </div>
+    );
+  }
 
   return (
     <div style={{
@@ -177,27 +215,50 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
             </div>
           )}
 
-          {isCurrentBook && isPlaying ? (
-            <button style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              backgroundColor: theme.colors.textPrimary, color: theme.colors.accentText,
-              border: 'none', borderRadius: 24, padding: '10px 24px',
-              fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
-            }} onClick={togglePlay}>
-              {t('common.pause')}
-            </button>
-          ) : (
-            <button style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              backgroundColor: theme.colors.accent, color: theme.colors.accentText,
-              border: 'none', borderRadius: 24, padding: '10px 24px',
-              fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
-            }} onClick={handlePlay}>
-              {resumeTime && resumeTime > 0
-                ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
-                : `${t('book.listen')}`}
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {isEbook ? (
+              <>
+                <button style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  backgroundColor: theme.colors.accent, color: theme.colors.accentText,
+                  border: 'none', borderRadius: 24, padding: '10px 24px',
+                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4,
+                }} onClick={() => setShowReader(true)}>
+                  📖 {t('book.read')}
+                </button>
+                <button style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  backgroundColor: 'transparent', color: theme.colors.textSecondary,
+                  border: `1px solid ${theme.colors.border}`, borderRadius: 24, padding: '10px 24px',
+                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4,
+                }} onClick={handleDownload}>
+                  ⬇ {t('book.download')}{ebookFormat ? ` ${ebookFormat}` : ''}
+                </button>
+              </>
+            ) : (
+              isCurrentBook && isPlaying ? (
+                <button style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  backgroundColor: theme.colors.textPrimary, color: theme.colors.accentText,
+                  border: 'none', borderRadius: 24, padding: '10px 24px',
+                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
+                }} onClick={togglePlay}>
+                  {t('common.pause')}
+                </button>
+              ) : (
+                <button style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  backgroundColor: theme.colors.accent, color: theme.colors.accentText,
+                  border: 'none', borderRadius: 24, padding: '10px 24px',
+                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
+                }} onClick={handlePlay}>
+                  {resumeTime && resumeTime > 0
+                    ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
+                    : `${t('book.listen')}`}
+                </button>
+              )
+            )}
+          </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 4 }}>
             {(() => {
@@ -235,6 +296,14 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
             {fullBook.media.size > 0 && (
               <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
                 {formatSize(fullBook.media.size)}
+              </span>
+            )}
+            {isEbook && ebookFormat && (
+              <span style={{
+                fontSize: theme.fonts.sizeSm, color: theme.colors.accent,
+                fontWeight: 600, textTransform: 'uppercase',
+              }}>
+                {ebookFormat}
               </span>
             )}
           </div>

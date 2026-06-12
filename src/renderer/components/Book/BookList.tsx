@@ -5,7 +5,7 @@ import type { LibraryItem } from '../../types/abs';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookCard } from './BookCard';
 
-const CARDS_PER_ROW = 5;
+const CARDS_PER_ROW = 6;
 const VISIBLE_ROWS = 5;
 const PAGE_SIZE = CARDS_PER_ROW * VISIBLE_ROWS;
 

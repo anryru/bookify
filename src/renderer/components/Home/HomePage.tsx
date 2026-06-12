@@ -24,7 +24,7 @@ export function HomePage({ onBookClick }: HomePageProps) {
   }
 
   return (
-    <div>
+    <div style={{ padding: '24px 32px' }}>
       {inProgress.length > 0 && (
         <section>
           <h2>{t('home.continueListening')}</h2>

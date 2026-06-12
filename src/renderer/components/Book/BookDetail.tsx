@@ -167,7 +167,12 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 4 }}>
             {fullBook.narrators && fullBook.narrators.length > 0 && (
               <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
-                {t('book.narratedBy')} {fullBook.narrators.join(', ')}
+                🎧 {t('book.narratedBy')} {fullBook.narrators.join(', ')}
+              </span>
+            )}
+            {fullBook.media.metadata?.narratorName && (!fullBook.narrators || fullBook.narrators.length === 0) && (
+              <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+                🎧 {t('book.narratedBy')} {fullBook.media.metadata.narratorName}
               </span>
             )}
             {fullBook.media.duration > 0 && (
@@ -180,32 +185,74 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
                 {formatSize(fullBook.media.size)}
               </span>
             )}
-            {fullBook.tags && fullBook.tags.length > 0 && (
-              <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
-                {fullBook.tags.map((tag) => (
-                  <span key={tag} style={{
-                    display: 'inline-block', backgroundColor: theme.colors.bgHover, color: theme.colors.textSecondary,
-                    borderRadius: 12, padding: '2px 8px', fontSize: 12, marginRight: 4,
-                  }}>{tag}</span>
-                ))}
-              </span>
-            )}
           </div>
+
+          {/* Genres */}
+          {fullBook.media.metadata?.genres && fullBook.media.metadata.genres.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {fullBook.media.metadata.genres.map((genre) => (
+                <span key={genre} style={{
+                  display: 'inline-block',
+                  backgroundColor: isGrimoire ? `${theme.colors.accent}18` : theme.colors.bgHover,
+                  color: isGrimoire ? theme.colors.accent : theme.colors.textSecondary,
+                  borderRadius: isGrimoire ? theme.radius.sm : 12,
+                  padding: '3px 10px',
+                  fontSize: 12,
+                  fontWeight: isGrimoire ? 600 : 400,
+                  letterSpacing: isGrimoire ? 0.5 : 0,
+                }}>
+                  {genre}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Tags */}
+          {fullBook.tags && fullBook.tags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {fullBook.tags.map((tag) => (
+                <span key={tag} style={{
+                  display: 'inline-block',
+                  backgroundColor: theme.colors.bgHover,
+                  color: theme.colors.textSecondary,
+                  borderRadius: 12,
+                  padding: '2px 8px',
+                  fontSize: 11,
+                }}>
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Description section */}
       {fullBook.media.displayTitle && fullBook.media.displayTitle !== fullBook.name && (
-        <div style={{ marginBottom: 24 }}>
+        <div style={{
+          marginBottom: 24,
+          padding: isGrimoire ? '12px 16px' : 0,
+          backgroundColor: isGrimoire ? theme.colors.bgSurface : 'transparent',
+          borderRadius: isGrimoire ? theme.radius.sm : 0,
+          border: isGrimoire ? `1px solid ${theme.colors.border}` : 'none',
+        }}>
           <div style={{
-            color: theme.colors.textSecondary, fontSize: theme.fonts.sizeMd, lineHeight: 1.6,
+            color: theme.colors.textMuted, fontSize: theme.fonts.sizeXs,
+            textTransform: 'uppercase', letterSpacing: 1,
+            marginBottom: 6, fontWeight: 600,
+          }}>
+            {t('book.description')}
+          </div>
+          <div style={{
+            color: theme.colors.textSecondary, fontSize: theme.fonts.sizeMd, lineHeight: 1.7,
             overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical',
-            WebkitLineClamp: expanded ? undefined : 3, wordBreak: 'break-word',
+            WebkitLineClamp: expanded ? undefined : 4, wordBreak: 'break-word',
           }}>
             {fullBook.name}
           </div>
           <button style={{
             backgroundColor: 'transparent', color: theme.colors.accent, border: 'none',
-            fontSize: theme.fonts.sizeSm, cursor: 'pointer', padding: '4px 0', marginTop: 4,
+            fontSize: theme.fonts.sizeSm, cursor: 'pointer', padding: '4px 0', marginTop: 6,
           }} onClick={() => setExpanded(!expanded)}>
             {expanded ? t('book.showLess') : t('book.showMore')}
           </button>

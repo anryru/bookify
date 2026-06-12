@@ -27,7 +27,7 @@ import type { LibraryItem, Series, Collection, Author, Narrator } from './types/
 
 function AppContent() {
   const { isAuthenticated, isLoading, client } = useAuth();
-  const { books, inProgress, refreshBookmarks } = useLibrary();
+  const { books, inProgress, refreshBookmarks, series: librarySeries } = useLibrary();
   const { settings } = useSettings();
   const player = usePlayer();
   const [activeView, setActiveView] = useState('home');
@@ -90,7 +90,18 @@ function AppContent() {
 
   const renderContent = () => {
     if (activeView === 'book-detail' && selectedBook) {
-      return <BookDetail book={selectedBook} onBack={() => setActiveView('home')} />;
+      return (
+        <BookDetail
+          book={selectedBook}
+          onBack={() => setActiveView('home')}
+          onAuthorClick={(author) => handleAuthorClick(author)}
+          onNarratorClick={(narrator) => handleNarratorClick(narrator)}
+          onSeriesClick={(seriesPartial) => {
+            const full = librarySeries.find((s) => s.id === seriesPartial.id) ?? seriesPartial;
+            handleSeriesClick(full);
+          }}
+        />
+      );
     }
 
     switch (activeView) {

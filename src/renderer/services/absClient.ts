@@ -153,7 +153,7 @@ export class ABSClient {
 
   async getLibraryItems(libraryId: string): Promise<LibraryItem[]> {
     const res = await this.request<{ results: LibraryItem[] }>(
-      `/api/libraries/${libraryId}/items?limit=1000&minified=1`
+      `/api/libraries/${libraryId}/items?limit=1000`
     );
     return res.results;
   }

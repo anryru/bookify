@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
@@ -19,30 +18,20 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   const { playBook } = usePlayer();
   const theme = useTheme();
   const isGrimoire = theme.fonts.family.includes('Georgia');
-  const [expanded, setExpanded] = useState(false);
-
   const coverUrl = client?.getItemCoverUrl(book.id, 200);
   const duration = book.media.duration;
   const progress = book.progress;
-  const title = book.media.metadata?.title ?? book.name;
-  const author = book.media.metadata?.authorName ?? book.author ?? book.media.displayAuthor;
-  const narrator = book.media.metadata?.narratorName ?? (book.narrators?.length ? book.narrators.join(', ') : undefined);
-  const genres = book.media.metadata?.genres;
-  const seriesInfo = book.series?.[0];
-  const description = book.media.displayTitle && book.media.displayTitle !== book.name
-    ? book.media.displayTitle
-    : undefined;
-
+  const title = book.media.metadata?.title ?? book.media.displayTitle ?? book.name;
+  const author = book.media.metadata?.authorName ?? book.author ?? book.media.displayAuthor ?? (book.media.metadata?.authors?.[0]?.name);
+  const narrator = book.media.metadata?.narratorName
+    ?? (book.narrators?.length ? book.narrators.join(', ') : undefined)
+    ?? (book.media.metadata?.narrators?.length ? book.media.metadata.narrators.join(', ') : undefined);
+  const seriesInfo = book.series?.[0] ?? book.media.metadata?.series?.[0];
   const resumeTime = progress && !progress.isFinished ? progress.currentTime : 0;
 
   const handlePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
     playBook(book, resumeTime);
-  };
-
-  const handleExpand = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setExpanded(!expanded);
   };
 
   // Grimoire-specific decorative elements
@@ -200,22 +189,8 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
         </p>
       )}
 
-      {/* Genres */}
-      {genres && genres.length > 0 && (
-        <div style={{
-          display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5,
-          overflow: 'hidden', maxHeight: 36,
-        }}>
-          {genres.slice(0, 3).map((genre) => (
-            <span key={genre} style={metaChipStyle(true)} title={genre}>
-              {genre}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Tags (if no genres) */}
-      {(!genres || genres.length === 0) && book.tags && book.tags.length > 0 && (
+      {/* Tags */}
+      {book.tags && book.tags.length > 0 && (
         <div style={{
           display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5,
           overflow: 'hidden', maxHeight: 36,
@@ -226,34 +201,6 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
             </span>
           ))}
         </div>
-      )}
-
-      {/* Description toggle */}
-      {description && description !== book.name && (
-        <>
-          <button
-            onClick={handleExpand}
-            style={{
-              marginTop: 5, background: 'none', border: 'none',
-              color: theme.colors.accent, fontSize: 10,
-              cursor: 'pointer', padding: 0, fontFamily: theme.fonts.family,
-              textAlign: 'left',
-            }}
-          >
-            {expanded ? t('book.showLess') : t('book.showMore')}
-          </button>
-          {expanded && (
-            <div style={{
-              marginTop: 4, fontSize: 10, color: theme.colors.textMuted,
-              lineHeight: 1.5,
-              overflow: 'hidden', display: '-webkit-box',
-              WebkitBoxOrient: 'vertical', WebkitLineClamp: 4,
-              wordBreak: 'break-word',
-            }}>
-              {description}
-            </div>
-          )}
-        </>
       )}
 
       {/* Progress bar */}

@@ -43,6 +43,10 @@ export interface LibraryItem {
       seriesName?: string;
       narratorName?: string;
       genres?: string[];
+      description?: string;
+      authors?: { id: string; name: string }[];
+      narrators?: string[];
+      series?: { id: string; name: string; sequence?: string }[];
     };
   };
   series?: { id: string; name: string; sequence?: string }[];

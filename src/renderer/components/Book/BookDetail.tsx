@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { usePlayer } from '../../context/PlayerContext';
@@ -10,11 +10,14 @@ import type { LibraryItem, AudioBookmark, Chapter } from '../../types/abs';
 interface BookDetailProps {
   book: LibraryItem;
   onBack?: () => void;
+  onAuthorClick?: (author: { id: string; name: string }) => void;
+  onNarratorClick?: (narrator: { id: string; name: string }) => void;
+  onSeriesClick?: (series: { id: string; name: string; sequence?: string }) => void;
 }
 
 type ActiveTab = 'chapters' | 'bookmarks';
 
-export function BookDetail({ book, onBack }: BookDetailProps) {
+export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSeriesClick }: BookDetailProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
   const { playBook, seek, seekToChapter, currentBook, currentTime, isPlaying, togglePlay } = usePlayer();
@@ -35,19 +38,20 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   }, [activeTab, refreshBookmarks]);
 
   useEffect(() => {
-    if (!client) return;
-    if (book.media.chapters && book.media.chapters.length > 0) {
+    if (!client) {
       setFullBook(book);
       return;
     }
     let cancelled = false;
     client.getItem(book.id).then((item) => {
-      if (!cancelled) setFullBook(item);
+      if (!cancelled) {
+        setFullBook(item);
+      }
     }).catch(() => {
       if (!cancelled) setFullBook(book);
     });
     return () => { cancelled = true; };
-  }, [client, book]);
+  }, [client, book.id]);
 
   const handlePlay = useCallback(async () => {
     const progress = fullBook.progress;
@@ -91,9 +95,14 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
   );
 
   const coverUrl = client?.getItemCoverUrl(book.id, 400);
-  const displayTitle = fullBook.media.displayTitle ?? fullBook.name;
-  const displayAuthor = fullBook.media.displayAuthor ?? fullBook.author;
-  const seriesInfo = fullBook.series?.[0];
+  const displayTitle = fullBook.media.displayTitle ?? fullBook.media.metadata?.title ?? fullBook.name;
+  const displayAuthor = fullBook.media.displayAuthor
+    ?? fullBook.author
+    ?? fullBook.media.metadata?.authorName
+    ?? (fullBook.media.metadata?.authors?.[0]?.name);
+  const seriesInfo = fullBook.series?.[0]
+    ?? fullBook.media.metadata?.series?.[0]
+    ?? (fullBook.media.metadata?.seriesName ? { id: '', name: fullBook.media.metadata.seriesName } : undefined);
   const isCurrentBook = currentBook?.id === book.id;
   const resumeTime = fullBook.progress?.currentTime;
   const chapters = fullBook.media.chapters ?? [];
@@ -132,14 +141,40 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center', minWidth: 0 }}>
           {seriesInfo && (
-            <div style={{ color: theme.colors.accent, fontSize: theme.fonts.sizeSm, fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1 }}>
+            <div
+              style={{
+                color: theme.colors.accent,
+                fontSize: theme.fonts.sizeSm,
+                fontWeight: 500,
+                textTransform: 'uppercase',
+                letterSpacing: 1,
+                cursor: onSeriesClick ? 'pointer' : 'default',
+              }}
+              onClick={() => onSeriesClick?.(seriesInfo)}
+              onMouseEnter={(e) => { if (onSeriesClick) e.currentTarget.style.textDecoration = 'underline'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+            >
               {seriesInfo.name}
               {seriesInfo.sequence && ` #${seriesInfo.sequence}`}
             </div>
           )}
           <h1 style={{ fontSize: theme.fonts.size3xl, fontWeight: 700, margin: 0, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayTitle}</h1>
           {displayAuthor && (
-            <div style={{ fontSize: theme.fonts.sizeLg, color: theme.colors.textMuted }}>{displayAuthor}</div>
+            <div
+              style={{
+                fontSize: theme.fonts.sizeLg,
+                color: theme.colors.accent,
+                cursor: onAuthorClick ? 'pointer' : 'default',
+              }}
+              onClick={() => {
+                const authorId = fullBook.media.metadata?.authors?.[0]?.id ?? '';
+                onAuthorClick?.({ id: authorId, name: displayAuthor });
+              }}
+              onMouseEnter={(e) => { if (onAuthorClick) e.currentTarget.style.textDecoration = 'underline'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+            >
+              {displayAuthor}
+            </div>
           )}
 
           {isCurrentBook && isPlaying ? (
@@ -165,16 +200,33 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
           )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 4 }}>
-            {fullBook.narrators && fullBook.narrators.length > 0 && (
-              <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
-                🎧 {t('book.narratedBy')} {fullBook.narrators.join(', ')}
-              </span>
-            )}
-            {fullBook.media.metadata?.narratorName && (!fullBook.narrators || fullBook.narrators.length === 0) && (
-              <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
-                🎧 {t('book.narratedBy')} {fullBook.media.metadata.narratorName}
-              </span>
-            )}
+            {(() => {
+              const narratorList = fullBook.narrators
+                ?? (fullBook.media.metadata?.narrators?.length ? fullBook.media.metadata.narrators : undefined);
+              const narratorStr = fullBook.media.metadata?.narratorName;
+              const allNarrators = narratorList ?? (narratorStr ? [narratorStr] : []);
+              if (allNarrators.length > 0) {
+                return (
+                  <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+                    🎧{' '}
+                    {allNarrators.map((n, i) => (
+                      <React.Fragment key={n}>
+                        {i > 0 && ', '}
+                        <span
+                          style={{ color: theme.colors.accent, cursor: onNarratorClick ? 'pointer' : 'default' }}
+                          onClick={() => onNarratorClick?.({ id: '', name: n })}
+                          onMouseEnter={(e) => { if (onNarratorClick) e.currentTarget.style.textDecoration = 'underline'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                        >
+                          {n}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </span>
+                );
+              }
+              return null;
+            })()}
             {fullBook.media.duration > 0 && (
               <span style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
                 {formatDuration(fullBook.media.duration)}
@@ -228,7 +280,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
       </div>
 
       {/* Description section */}
-      {fullBook.media.displayTitle && fullBook.media.displayTitle !== fullBook.name && (
+      {(fullBook.media.metadata?.description || (fullBook.media.displayTitle && fullBook.media.displayTitle !== fullBook.name)) && (
         <div style={{
           marginBottom: 24,
           padding: isGrimoire ? '12px 16px' : 0,
@@ -248,7 +300,7 @@ export function BookDetail({ book, onBack }: BookDetailProps) {
             overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical',
             WebkitLineClamp: expanded ? undefined : 4, wordBreak: 'break-word',
           }}>
-            {fullBook.name}
+            {fullBook.media.metadata?.description ?? fullBook.name}
           </div>
           <button style={{
             backgroundColor: 'transparent', color: theme.colors.accent, border: 'none',

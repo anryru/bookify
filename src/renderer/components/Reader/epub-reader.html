@@ -22,38 +22,39 @@ html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; overfl
 <span>Loading book...</span>
 </div>
 <div id="viewer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
 <script>
-var book = null
-var rendition = null
+var book = null;
+var rendition = null;
 
 function openBook(data) {
-    var loading = document.getElementById('loading')
+    var loading = document.getElementById('loading');
     try {
-        book = ePub()
-        book.open(data, 'binary')
+        book = ePub();
+        book.open(data, 'binary');
         rendition = book.renderTo('viewer', {
             width: '100%',
             height: '100%',
             flow: 'paginated',
-            spread: 'auto',
-        })
+            spread: 'auto'
+        });
         rendition.display().then(function() {
-            loading.style.display = 'none'
-        })
+            loading.style.display = 'none';
+        });
     } catch (err) {
-        loading.innerHTML = '<span style="color:#c00">Error: ' + err.message + '</span>'
-        console.error(err)
+        loading.innerHTML = '<span style="color:#c00">Error: ' + err.message + '</span>';
+        console.error(err);
     }
 }
 
 window.addEventListener('message', function(e) {
     if (e.data && e.data.type === 'open' && e.data.buffer) {
-        openBook(e.data.buffer)
+        openBook(e.data.buffer);
     }
-})
+});
 
-window.parent.postMessage({ type: 'ready' }, '*')
+window.parent.postMessage({ type: 'ready' }, '*');
 </script>
 </body>
 </html>

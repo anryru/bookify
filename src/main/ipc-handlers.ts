@@ -25,18 +25,21 @@ export function registerIpcHandlers(): void {
     const win = BrowserWindow.getFocusedWindow();
     if (!win) return { success: false, error: 'No window' };
 
+    console.log('Download request:', { itemId, serverUrl });
+
     // Get download info from ABS
     const downloadUrl = `${serverUrl.replace(/\/+$/, '')}/api/items/${itemId}/download`;
+    console.log('Download URL:', downloadUrl);
     const fileInfo = await new Promise<{ name: string; url: string }[]>((resolve, reject) => {
       const mod = downloadUrl.startsWith('https') ? https : http;
       const req = mod.get(downloadUrl, {
         headers: { Authorization: `Bearer ${token}` },
       }, (res) => {
-        let data = '';
-        res.on('data', (chunk: Buffer) => { data += chunk; });
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => { chunks.push(chunk); });
         res.on('end', () => {
           try {
-            const parsed = JSON.parse(data);
+            const parsed = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
             resolve(parsed.files || []);
           } catch {
             reject(new Error('Invalid response'));
@@ -47,6 +50,7 @@ export function registerIpcHandlers(): void {
       req.setTimeout(15000, () => { req.destroy(); reject(new Error('Timeout')); });
     });
 
+    console.log('FileInfo:', fileInfo);
     if (!fileInfo.length) return { success: false, error: 'No files' };
 
     // Ask user where to save
@@ -87,6 +91,6 @@ export function registerIpcHandlers(): void {
       req.setTimeout(60000, () => { req.destroy(); reject(new Error('Download timeout')); });
     });
 
-    return { success: true, path: filePath });
+    return { success: true, filePath };
   });
 }

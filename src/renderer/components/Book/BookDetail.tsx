@@ -89,11 +89,40 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   const handleDownload = useCallback(async () => {
     if (!client) return;
     try {
+      const item = await client.getItem(book.id);
+      const ebookFile = item.media?.ebookFile;
+      if (!ebookFile) return;
+
       const serverUrl = client.serverUrl;
       const token = client.authToken;
-      await window.api.download.requestDownload(book.id, serverUrl, token);
-    } catch {
-      // Silently ignore download errors
+
+      // Try /api/items/{id}/ebook first, then fallback to file path
+      let response = await fetch(`${serverUrl}/api/items/${book.id}/ebook`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        response = await fetch(`${serverUrl}${ebookFile.path}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      }
+      if (!response.ok) {
+        console.error('Download failed:', response.status);
+        return;
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const bookTitle = fullBook.media?.metadata?.title || fullBook.media?.displayTitle || fullBook.name;
+      const ext = ebookFile.extension || '.epub';
+      a.download = bookTitle ? `${bookTitle}${ext}` : (ebookFile.filename || 'book.epub');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Download error:', err);
     }
   }, [client, book.id]);
 
@@ -140,7 +169,9 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
         >
           ✕ Close
         </button>
-        <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
+        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
+        </div>
       </div>
     );
   }
@@ -216,12 +247,33 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
           )}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {isEbook ? (
+            {isCurrentBook && isPlaying ? (
+              <button style={{
+                display: 'inline-flex', alignItems: 'center', gap: 8,
+                backgroundColor: theme.colors.textPrimary, color: theme.colors.accentText,
+                border: 'none', borderRadius: 24, padding: '10px 24px',
+                fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4,
+              }} onClick={togglePlay}>
+                {t('common.pause')}
+              </button>
+            ) : (
+              <button style={{
+                display: 'inline-flex', alignItems: 'center', gap: 8,
+                backgroundColor: theme.colors.accent, color: theme.colors.accentText,
+                border: 'none', borderRadius: 24, padding: '10px 24px',
+                fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4,
+              }} onClick={handlePlay}>
+                {resumeTime && resumeTime > 0
+                  ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
+                  : `${t('book.listen')}`}
+              </button>
+            )}
+            {isEbook && (
               <>
                 <button style={{
                   display: 'inline-flex', alignItems: 'center', gap: 8,
-                  backgroundColor: theme.colors.accent, color: theme.colors.accentText,
-                  border: 'none', borderRadius: 24, padding: '10px 24px',
+                  backgroundColor: theme.colors.bgSurface, color: theme.colors.textSecondary,
+                  border: `1px solid ${theme.colors.border}`, borderRadius: 24, padding: '10px 24px',
                   fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4,
                 }} onClick={() => setShowReader(true)}>
                   📖 {t('book.read')}
@@ -235,28 +287,6 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
                   ⬇ {t('book.download')}{ebookFormat ? ` ${ebookFormat}` : ''}
                 </button>
               </>
-            ) : (
-              isCurrentBook && isPlaying ? (
-                <button style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  backgroundColor: theme.colors.textPrimary, color: theme.colors.accentText,
-                  border: 'none', borderRadius: 24, padding: '10px 24px',
-                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
-                }} onClick={togglePlay}>
-                  {t('common.pause')}
-                </button>
-              ) : (
-                <button style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  backgroundColor: theme.colors.accent, color: theme.colors.accentText,
-                  border: 'none', borderRadius: 24, padding: '10px 24px',
-                  fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 4, alignSelf: 'flex-start',
-                }} onClick={handlePlay}>
-                  {resumeTime && resumeTime > 0
-                    ? `${t('book.resumeFrom')} ${formatTime(resumeTime)}`
-                    : `${t('book.listen')}`}
-                </button>
-              )
             )}
           </div>
 

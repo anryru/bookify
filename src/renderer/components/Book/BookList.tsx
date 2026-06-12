@@ -9,6 +9,12 @@ const CARDS_PER_ROW = 5;
 const VISIBLE_ROWS = 5;
 const PAGE_SIZE = CARDS_PER_ROW * VISIBLE_ROWS;
 
+const GRID_STYLE: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: `repeat(${CARDS_PER_ROW}, 1fr)`,
+  gap: 20,
+};
+
 interface BookListProps {
   books: LibraryItem[];
   title?: string;
@@ -29,12 +35,6 @@ export function BookList({ books, title, onBookClick, getBookNumber, paginate }:
     color: theme.colors.textSecondary,
   };
 
-  const gridStyle: CSSProperties = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-    gap: 20,
-  };
-
   const totalPages = paginate ? Math.ceil(books.length / PAGE_SIZE) : 1;
   const visibleBooks = paginate ? books.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : books;
 
@@ -49,7 +49,7 @@ export function BookList({ books, title, onBookClick, getBookNumber, paginate }:
   return (
     <div>
       {title && <h2 style={titleStyle}>{title}</h2>}
-      <div style={gridStyle}>
+      <div style={GRID_STYLE}>
         {visibleBooks.map((book, i) => (
           <BookCard
             key={book.id}

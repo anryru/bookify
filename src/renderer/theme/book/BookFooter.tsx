@@ -1,57 +1,101 @@
-import { useTheme } from '../ThemeContext';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePlayer, PLAYBACK_RATES } from '../../context/PlayerContext';
+import { useAuth } from '../../context/AuthContext';
+import { useLibrary } from '../../context/LibraryContext';
+import { useTheme } from '../../theme/ThemeContext';
+import { formatTime } from '../../utils/formatTime';
+import type { PlaybackRate } from '../../context/PlayerContext';
 
-interface BookFooterProps {
-  title?: string;
-  author?: string;
-  coverUrl?: string;
-  progress: number;
-  currentTime: string;
-  duration: string;
-  isPlaying: boolean;
-  onTogglePlay: () => void;
-  onPrevChapter?: () => void;
-  onNextChapter?: () => void;
-  onSeek?: (percent: number) => void;
-  progressModeTimes?: number[];
-  progressModeIndex?: number;
-  onToggleProgressMode?: () => void;
-}
-
-export function BookFooter({
-  title,
-  author,
-  coverUrl,
-  progress,
-  currentTime,
-  duration,
-  isPlaying,
-  onTogglePlay,
-  onPrevChapter,
-  onNextChapter,
-  onSeek,
-  progressModeTimes,
-  progressModeIndex,
-  onToggleProgressMode,
-}: BookFooterProps) {
-  const theme = useTheme();
+export function BookFooter() {
   const { t } = useTranslation();
+  const { client } = useAuth();
+  const { refreshBookmarks } = useLibrary();
+  const theme = useTheme();
+  const c = theme.colors;
+  const {
+    currentBook, isPlaying, currentTime, duration, currentChapter,
+    playbackRate, volume, progressMode, togglePlay, seek,
+    nextChapter, prevChapter, setPlaybackRate, setVolume,
+    toggleProgressMode, bookmark,
+  } = usePlayer();
 
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!onSeek) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
-    onSeek(Math.max(0, Math.min(1, pct)));
-  };
+  const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const speedMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showSpeedMenu) return;
+    const handler = (e: MouseEvent) => {
+      if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+        setShowSpeedMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [showSpeedMenu]);
+
+  const getSliderValue = useCallback((): number => {
+    if (progressMode === 'chapter' && currentChapter) {
+      return Math.max(0, currentTime - currentChapter.start);
+    }
+    return currentTime;
+  }, [progressMode, currentChapter, currentTime]);
+
+  const getSliderMax = useCallback((): number => {
+    if (progressMode === 'chapter' && currentChapter) {
+      return Math.max(0, currentChapter.end - currentChapter.start);
+    }
+    return duration;
+  }, [progressMode, currentChapter, duration]);
+
+  const handleSeek = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseFloat(e.target.value);
+    if (progressMode === 'chapter' && currentChapter) {
+      seek(currentChapter.start + value);
+    } else {
+      seek(value);
+    }
+  }, [progressMode, currentChapter, seek]);
+
+  const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setVolume(parseFloat(e.target.value));
+  }, [setVolume]);
+
+  const volumePercent = Math.round(volume * 100);
+
+  if (!currentBook) {
+    return (
+      <div style={{
+        background: `linear-gradient(180deg, ${c.bgOverlay} 0%, ${c.bg} 100%)`,
+        borderTop: `1px solid ${c.border}`,
+        padding: '10px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: 72,
+        flexShrink: 0,
+        fontFamily: theme.fonts.family,
+      }}>
+        <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeMd }}>
+          {t('player.noBookPlaying')}
+        </span>
+      </div>
+    );
+  }
+
+  const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);
+  const displayAuthor = currentBook.media.displayAuthor ?? currentBook.author;
+  const sliderValue = getSliderValue();
+  const sliderMax = getSliderMax();
 
   return (
     <div style={{
-      background: `linear-gradient(180deg, #221608 0%, #1a0e06 100%)`,
-      borderTop: `1px solid ${theme.colors.border}`,
-      padding: '12px 20px',
+      background: `linear-gradient(180deg, ${c.bgOverlay} 0%, ${c.bg} 100%)`,
+      borderTop: `1px solid ${c.border}`,
+      padding: '10px 20px',
       display: 'flex',
       alignItems: 'center',
-      gap: 16,
+      gap: 12,
       height: 72,
       flexShrink: 0,
       position: 'relative',
@@ -60,7 +104,7 @@ export function BookFooter({
       {/* Ink line top border */}
       <div style={{
         position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-        background: `linear-gradient(90deg, transparent 0%, ${theme.colors.accent} 15%, ${theme.colors.accent} 85%, transparent 100%)`,
+        background: `linear-gradient(90deg, transparent 0%, ${c.accent} 15%, ${c.accent} 85%, transparent 100%)`,
         opacity: 0.2,
       }} />
 
@@ -69,7 +113,7 @@ export function BookFooter({
         <div style={{
           width: 48, height: 48, borderRadius: theme.radius.sm,
           overflow: 'hidden', flexShrink: 0,
-          border: `1px solid ${theme.colors.border}`,
+          border: `1px solid ${c.border}`,
           boxShadow: `0 2px 8px rgba(0,0,0,0.4)`,
         }}>
           <img src={coverUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -77,144 +121,173 @@ export function BookFooter({
       )}
 
       {/* Track info */}
-      <div style={{
-        flex: '0 1 200px', minWidth: 0, overflow: 'hidden',
-      }}>
+      <div style={{ flex: '0 1 180px', minWidth: 0, overflow: 'hidden' }}>
         <div style={{
-          color: theme.colors.textPrimary, fontSize: theme.fonts.sizeMd,
+          color: c.textPrimary, fontSize: theme.fonts.sizeMd,
           fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
-          {title || '—'}
+          {currentBook.name}
         </div>
-        {author && (
+        {displayAuthor && (
           <div style={{
-            color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm,
+            color: c.textMuted, fontSize: theme.fonts.sizeSm,
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>
-            {author}
+            {displayAuthor}
           </div>
         )}
       </div>
 
-      {/* Controls */}
+      {/* Center: Controls + Progress */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 12,
-        justifyContent: 'center', flex: 1,
+        flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
+        gap: 2, minWidth: 0,
       }}>
-        {/* Progress mode toggle */}
-        {onToggleProgressMode && (
+        {/* Buttons row */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {/* Progress mode toggle */}
           <button
-            onClick={onToggleProgressMode}
+            onClick={toggleProgressMode}
             title={t('player.toggleProgressMode')}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm,
-              padding: '4px 8px', fontFamily: theme.fonts.family,
+              color: c.textMuted, fontSize: theme.fonts.sizeMd,
+              padding: '2px 6px', fontFamily: theme.fonts.family,
             }}
           >
-            {progressModeTimes && progressModeIndex !== undefined && progressModeIndex >= 0
-              ? `${progressModeIndex + 1}/${progressModeTimes.length}`
-              : '◆'}
+            {progressMode === 'chapter' ? '📑' : '📖'}
           </button>
-        )}
 
-        {/* Previous chapter */}
-        {onPrevChapter && (
+          {/* Bookmark */}
           <button
-            onClick={onPrevChapter}
+            onClick={() => bookmark(refreshBookmarks)}
+            title={t('player.bookmark')}
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              color: c.textMuted, fontSize: theme.fonts.sizeMd,
+              padding: '2px 4px',
+            }}
+          >
+            🔖
+          </button>
+
+          {/* Speed selector */}
+          <div style={{ position: 'relative' }} ref={speedMenuRef}>
+            <button
+              onClick={() => setShowSpeedMenu(!showSpeedMenu)}
+              title={t('player.speed')}
+              style={{
+                background: 'none', border: 'none', cursor: 'pointer',
+                color: c.textMuted, fontSize: theme.fonts.sizeSm,
+                padding: '2px 6px', fontFamily: theme.fonts.family,
+                fontWeight: 600,
+              }}
+            >
+              {playbackRate}x
+            </button>
+            {showSpeedMenu && (
+              <div style={{
+                position: 'absolute', bottom: '100%', right: 0, marginBottom: 8,
+                backgroundColor: c.bgOverlay, borderRadius: theme.radius.md,
+                padding: '4px 0', boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                zIndex: 200, minWidth: 80, border: `1px solid ${c.border}`,
+              }}>
+                {PLAYBACK_RATES.map((rate) => (
+                  <button key={rate} style={{
+                    display: 'block', width: '100%', padding: '8px 16px',
+                    backgroundColor: rate === playbackRate ? c.accent : 'transparent',
+                    color: rate === playbackRate ? c.accentText : c.textPrimary,
+                    border: 'none', fontSize: theme.fonts.sizeSm, cursor: 'pointer',
+                    textAlign: 'center', fontFamily: theme.fonts.family,
+                  }} onClick={() => { setPlaybackRate(rate); setShowSpeedMenu(false); }}>
+                    {rate}x
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ width: 1, height: 16, backgroundColor: c.border, margin: '0 4px' }} />
+
+          {/* Prev chapter */}
+          <button
+            onClick={prevChapter}
             title={t('player.prevChapter')}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              color: theme.colors.textSecondary, fontSize: 18,
+              color: c.textSecondary, fontSize: 18,
               padding: 4, display: 'flex', alignItems: 'center',
             }}
           >
             ⏮
           </button>
-        )}
 
-        {/* Play/Pause */}
-        <button
-          onClick={onTogglePlay}
-          title={isPlaying ? 'Pause' : 'Play'}
-          style={{
-            width: 40, height: 40, borderRadius: '50%',
-            border: `1px solid ${theme.colors.accent}`,
-            background: `linear-gradient(135deg, #342010, #2a1a0a)`,
-            color: theme.colors.accent, fontSize: 16,
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 2px 8px rgba(196,152,48,0.15)`,
-          }}
-        >
-          {isPlaying ? '⏸' : '▶'}
-        </button>
-
-        {/* Next chapter */}
-        {onNextChapter && (
+          {/* Play/Pause */}
           <button
-            onClick={onNextChapter}
+            onClick={togglePlay}
+            title={isPlaying ? 'Pause' : 'Play'}
+            style={{
+              width: 38, height: 38, borderRadius: '50%',
+              border: `1px solid ${c.accent}`,
+              background: `linear-gradient(135deg, ${c.bgCard}, ${c.bgSurface})`,
+              color: c.accent, fontSize: 16,
+              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              boxShadow: `0 2px 8px ${c.accent}26`,
+            }}
+          >
+            {isPlaying ? '⏸' : '▶'}
+          </button>
+
+          {/* Next chapter */}
+          <button
+            onClick={nextChapter}
             title={t('player.nextChapter')}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              color: theme.colors.textSecondary, fontSize: 18,
+              color: c.textSecondary, fontSize: 18,
               padding: 4, display: 'flex', alignItems: 'center',
             }}
           >
             ⏭
           </button>
-        )}
+        </div>
+
+        {/* Progress bar — styled as ink line */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 8, width: '100%', maxWidth: 500,
+        }}>
+          <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeXs, minWidth: 40, textAlign: 'right' }}>
+            {formatTime(sliderValue)}
+          </span>
+          <div style={{ flex: 1, position: 'relative' }}>
+            <input
+              type="range" min={0} max={sliderMax} step={0.1} value={sliderValue}
+              onChange={handleSeek}
+              style={{
+                accentColor: c.accent, cursor: 'pointer', width: '100%', height: 4,
+              }}
+            />
+          </div>
+          <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeXs, minWidth: 40 }}>
+            {formatTime(sliderMax)}
+          </span>
+        </div>
       </div>
 
-      {/* Progress bar — styled as ink line */}
-      <div
-        onClick={handleProgressClick}
-        style={{
-          flex: '0 1 300px', height: 24, cursor: onSeek ? 'pointer' : 'default',
-          display: 'flex', flexDirection: 'column', justifyContent: 'center',
-          position: 'relative',
-        }}
-      >
-        {/* Time labels */}
-        <div style={{
-          display: 'flex', justifyContent: 'space-between',
-          marginBottom: 4,
+      {/* Right: Volume */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeSm }}>🔊</span>
+        <input
+          type="range" min={0} max={1} step={0.01} value={volume}
+          onChange={handleVolumeChange}
+          style={{ accentColor: c.accent, cursor: 'pointer', width: 80, height: 4 }}
+          title={t('player.volume')}
+        />
+        <span style={{
+          color: c.textMuted, fontSize: theme.fonts.sizeXs, minWidth: 30, textAlign: 'right',
         }}>
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeXs }}>
-            {currentTime}
-          </span>
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeXs }}>
-            {duration}
-          </span>
-        </div>
-
-        {/* Ink progress track */}
-        <div style={{
-          height: 3,
-          background: `linear-gradient(90deg, ${theme.colors.border} 0%, ${theme.colors.borderLight} 100%)`,
-          borderRadius: 2,
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
-          {/* Filled portion — gold ink */}
-          <div style={{
-            position: 'absolute', top: 0, left: 0, bottom: 0,
-            width: `${Math.min(100, Math.max(0, progress * 100))}%`,
-            background: `linear-gradient(90deg, #8a6820 0%, #c49830 50%, #d4a840 100%)`,
-            borderRadius: 2,
-            transition: 'width 0.3s linear',
-          }} />
-          {/* Glow effect at progress tip */}
-          {progress > 0.01 && (
-            <div style={{
-              position: 'absolute',
-              left: `${Math.min(100, Math.max(0, progress * 100))}%`,
-              top: -3, width: 9, height: 9, marginLeft: -4.5,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, #d4a840 0%, rgba(196,152,48,0.4) 60%, transparent 100%)',
-              boxShadow: `0 0 6px rgba(196,152,48,0.4)`,
-            }} />
-          )}
-        </div>
+          {volumePercent}%
+        </span>
       </div>
     </div>
   );

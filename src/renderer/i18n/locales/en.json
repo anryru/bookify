@@ -219,8 +219,5 @@
     "month10": "Nov",
     "month11": "Dec"
   },
-  "booksCount": {
-    "one": "{{count}} book",
-    "other": "{{count}} books"
-  }
+  "booksCount": "{{count}} books"
 }

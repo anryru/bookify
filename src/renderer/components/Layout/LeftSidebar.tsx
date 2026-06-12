@@ -32,7 +32,7 @@ export function LeftSidebar({ activeView, onNavigate }: LeftSidebarProps) {
   return (
     <nav style={{
       width: 240,
-      backgroundColor: isGrimoire ? '#1a1008' : '#000000',
+      backgroundColor: theme.colors.bgSurface,
       flexShrink: 0,
       display: 'flex',
       flexDirection: 'column',

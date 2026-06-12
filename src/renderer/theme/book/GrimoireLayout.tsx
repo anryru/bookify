@@ -23,6 +23,7 @@ const pageVariants = {
 
 export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: GrimoireLayoutProps) {
   const theme = useTheme();
+  const c = theme.colors;
 
   return (
     <div style={{
@@ -33,11 +34,11 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
       {/* Title bar — styled as book spine top */}
       <div style={{
         height: 32,
-        background: `linear-gradient(90deg, #0a0402 0%, #1a0e06 30%, #1a0e06 70%, #0a0402 100%)`,
+        background: `linear-gradient(90deg, ${c.bg}dd 0%, ${c.bg} 30%, ${c.bg} 70%, ${c.bg}dd 100%)`,
         display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
         WebkitAppRegion: 'drag' as never,
         flexShrink: 0,
-        borderBottom: `1px solid ${theme.colors.border}`,
+        borderBottom: `1px solid ${c.border}`,
       }}>
         <div style={{ WebkitAppRegion: 'no-drag' as never, display: 'flex' }}>
           {[
@@ -50,17 +51,17 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
               onClick={btn.action}
               onMouseEnter={(e) => {
                 if ('danger' in btn && btn.danger) {
-                  e.currentTarget.style.backgroundColor = '#8b2020';
-                  e.currentTarget.style.color = '#e8d5b0';
+                  e.currentTarget.style.backgroundColor = c.danger;
+                  e.currentTarget.style.color = c.textPrimary;
                 }
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = 'transparent';
-                e.currentTarget.style.color = theme.colors.textMuted;
+                e.currentTarget.style.color = c.textMuted;
               }}
               style={{
                 width: 46, height: 32, border: 'none', background: 'transparent',
-                color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd, cursor: 'pointer',
+                color: c.textMuted, fontSize: theme.fonts.sizeMd, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
@@ -76,8 +77,8 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
         <div style={{
           width: 40,
           flexShrink: 0,
-          background: `linear-gradient(90deg, #0a0402 0%, #1a0e06 40%, #2a1a0a 100%)`,
-          borderRight: `1px solid ${theme.colors.border}`,
+          background: `linear-gradient(90deg, ${c.bg}dd 0%, ${c.bg} 40%, ${c.bgSurface} 100%)`,
+          borderRight: `1px solid ${c.border}`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -88,17 +89,17 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
         }}>
           {/* Top spine ornament */}
           <svg width="24" height="60" viewBox="0 0 24 60">
-            <line x1="12" y1="0" x2="12" y2="60" stroke="#c49830" strokeWidth="1" opacity="0.3" />
-            <circle cx="12" cy="15" r="4" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.4" />
-            <circle cx="12" cy="30" r="3" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.3" />
-            <circle cx="12" cy="45" r="4" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.4" />
+            <line x1="12" y1="0" x2="12" y2="60" stroke={c.accent} strokeWidth="1" opacity="0.3" />
+            <circle cx="12" cy="15" r="4" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.4" />
+            <circle cx="12" cy="30" r="3" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.3" />
+            <circle cx="12" cy="45" r="4" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.4" />
           </svg>
 
           {/* Spine title */}
           <div style={{
             writingMode: 'vertical-rl',
             textOrientation: 'mixed',
-            color: theme.colors.accent,
+            color: c.accent,
             fontSize: 11,
             letterSpacing: 3,
             fontWeight: 600,
@@ -110,10 +111,10 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
 
           {/* Bottom spine ornament */}
           <svg width="24" height="60" viewBox="0 0 24 60">
-            <line x1="12" y1="0" x2="12" y2="60" stroke="#c49830" strokeWidth="1" opacity="0.3" />
-            <circle cx="12" cy="15" r="4" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.4" />
-            <circle cx="12" cy="30" r="3" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.3" />
-            <circle cx="12" cy="45" r="4" fill="none" stroke="#c49830" strokeWidth="0.5" opacity="0.4" />
+            <line x1="12" y1="0" x2="12" y2="60" stroke={c.accent} strokeWidth="1" opacity="0.3" />
+            <circle cx="12" cy="15" r="4" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.4" />
+            <circle cx="12" cy="30" r="3" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.3" />
+            <circle cx="12" cy="45" r="4" fill="none" stroke={c.accent} strokeWidth="0.5" opacity="0.4" />
           </svg>
         </div>
 
@@ -127,8 +128,8 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
         }}>
           {/* Ribbon navigation */}
           <div style={{
-            background: `linear-gradient(180deg, #1a0e06 0%, #221608 100%)`,
-            borderBottom: `1px solid ${theme.colors.border}`,
+            background: `linear-gradient(180deg, ${c.bg} 0%, ${c.bgOverlay} 100%)`,
+            borderBottom: `1px solid ${c.border}`,
             flexShrink: 0,
           }}>
             <RibbonNav activeView={activeView} onNavigate={onNavigate} />

@@ -221,10 +221,5 @@
     "month10": "Ноя",
     "month11": "Дек"
   },
-  "booksCount": {
-    "one": "{{count}} книга",
-    "few": "{{count}} книги",
-    "many": "{{count}} книг",
-    "other": "{{count}} книг"
-  }
+  "booksCount": "{{count}} книг"
 }

@@ -64,8 +64,8 @@ export function PlayerBar() {
 
   const BAR_STYLE: CSSProperties = {
     position: 'fixed', bottom: 0, left: 0, right: 0, height: 80,
-    backgroundColor: isGrimoire ? '#1a1008' : '#181818',
-    borderTop: isGrimoire ? `1px solid ${theme.colors.border}` : '1px solid #282828',
+    backgroundColor: isGrimoire ? theme.colors.bgSurface : theme.colors.bgSurface,
+    borderTop: `1px solid ${theme.colors.border}`,
     zIndex: 100, display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '0 16px',
     fontFamily: theme.fonts.family,
   };

@@ -21,14 +21,13 @@ import { StatsPage } from './components/Stats/StatsPage';
 import { StatsProvider } from './context/StatsContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { SettingsPage } from './components/Settings/SettingsPage';
-import { ThemeProvider } from './theme/ThemeContext';
-import { formatTime } from './utils/formatTime';
+import { ThemeProvider, type ThemeMode } from './theme/ThemeContext';
 import './i18n';
 import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
-  const { books, inProgress } = useLibrary();
+  const { isAuthenticated, isLoading, client } = useAuth();
+  const { books, inProgress, refreshBookmarks } = useLibrary();
   const { settings } = useSettings();
   const player = usePlayer();
   const [activeView, setActiveView] = useState('home');
@@ -180,28 +179,13 @@ function AppContent() {
     }
   };
 
-  const progress = player.duration > 0 ? player.currentTime / player.duration : 0;
+  const playerBar = <BookFooter />;
 
-  const playerBar = (
-    <BookFooter
-      title={player.currentBook?.name}
-      author={player.currentBook?.media?.displayAuthor ?? player.currentBook?.author}
-      progress={progress}
-      currentTime={formatTime(player.currentTime)}
-      duration={formatTime(player.duration)}
-      isPlaying={player.isPlaying}
-      onTogglePlay={player.togglePlay}
-      onPrevChapter={player.prevChapter}
-      onNextChapter={player.nextChapter}
-      onSeek={(pct) => player.seek(pct * player.duration)}
-      progressModeIndex={player.progressMode === 'chapter' && player.currentChapter ? 0 : -1}
-      onToggleProgressMode={player.toggleProgressMode}
-    />
-  );
+  const themeMode: ThemeMode = settings.theme ?? 'dark';
 
   if (isGrimoire) {
     return (
-      <ThemeProvider design={settings.design}>
+      <ThemeProvider design={settings.design} themeMode={themeMode}>
         <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar}>
           {renderContent()}
         </GrimoireLayout>
@@ -210,7 +194,7 @@ function AppContent() {
   }
 
   return (
-    <ThemeProvider design={settings.design}>
+    <ThemeProvider design={settings.design} themeMode={themeMode}>
       <AppLayout activeView={activeView} onNavigate={handleNavigate}>
         {renderContent()}
       </AppLayout>

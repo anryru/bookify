@@ -8,6 +8,7 @@ interface IlluminatedTitleProps {
 
 export function IlluminatedTitle({ children, level = 1 }: IlluminatedTitleProps) {
   const theme = useTheme();
+  const c = theme.colors;
   const text = String(children);
 
   const sizes: Record<number, { first: number; rest: number; ornamentSize: number }> = {
@@ -35,13 +36,12 @@ export function IlluminatedTitle({ children, level = 1 }: IlluminatedTitleProps)
         }}
         viewBox="0 0 100 100"
       >
-        <circle cx="50" cy="50" r="48" fill="none" stroke="#c49830" strokeWidth="0.5" />
-        <circle cx="50" cy="50" r="40" fill="none" stroke="#c49830" strokeWidth="0.3" />
-        {/* Cross ornament */}
-        <line x1="50" y1="2" x2="50" y2="20" stroke="#c49830" strokeWidth="0.4" />
-        <line x1="50" y1="80" x2="50" y2="98" stroke="#c49830" strokeWidth="0.4" />
-        <line x1="2" y1="50" x2="20" y2="50" stroke="#c49830" strokeWidth="0.4" />
-        <line x1="80" y1="50" x2="98" y2="50" stroke="#c49830" strokeWidth="0.4" />
+        <circle cx="50" cy="50" r="48" fill="none" stroke={c.accent} strokeWidth="0.5" />
+        <circle cx="50" cy="50" r="40" fill="none" stroke={c.accent} strokeWidth="0.3" />
+        <line x1="50" y1="2" x2="50" y2="20" stroke={c.accent} strokeWidth="0.4" />
+        <line x1="50" y1="80" x2="50" y2="98" stroke={c.accent} strokeWidth="0.4" />
+        <line x1="2" y1="50" x2="20" y2="50" stroke={c.accent} strokeWidth="0.4" />
+        <line x1="80" y1="50" x2="98" y2="50" stroke={c.accent} strokeWidth="0.4" />
       </svg>
 
       <h1 style={{
@@ -54,9 +54,9 @@ export function IlluminatedTitle({ children, level = 1 }: IlluminatedTitleProps)
         <span style={{
           fontSize: s.first,
           lineHeight: 0.8,
-          color: theme.colors.accent,
+          color: c.accent,
           fontFamily: "'UnifrakturMaguntia', 'MedievalSharp', 'Georgia', serif",
-          textShadow: `0 0 20px rgba(196,152,48,0.3), 0 0 40px rgba(196,152,48,0.1)`,
+          textShadow: `0 0 20px ${c.accent}4d, 0 0 40px ${c.accent}1a`,
           fontStyle: 'normal',
         }}>
           {firstLetter}
@@ -66,7 +66,7 @@ export function IlluminatedTitle({ children, level = 1 }: IlluminatedTitleProps)
         <span style={{
           fontSize: s.rest,
           fontWeight: 700,
-          color: theme.colors.textPrimary,
+          color: c.textPrimary,
           fontFamily: theme.fonts.family,
           letterSpacing: level === 1 ? 1 : 0.5,
         }}>
@@ -82,9 +82,8 @@ export function IlluminatedTitle({ children, level = 1 }: IlluminatedTitleProps)
         viewBox="0 0 600 8"
         preserveAspectRatio="none"
       >
-        <line x1="0" y1="4" x2="600" y2="4" stroke={theme.colors.accent} strokeWidth="0.5" opacity="0.3" />
-        {/* Small diamond at center */}
-        <rect x="296" y="0" width="8" height="8" fill={theme.colors.accent} opacity="0.25" transform="rotate(45, 300, 4)" />
+        <line x1="0" y1="4" x2="600" y2="4" stroke={c.accent} strokeWidth="0.5" opacity="0.3" />
+        <rect x="296" y="0" width="8" height="8" fill={c.accent} opacity="0.25" transform="rotate(45, 300, 4)" />
       </svg>
     </div>
   );

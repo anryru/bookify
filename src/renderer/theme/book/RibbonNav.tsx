@@ -27,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
 export function RibbonNav({ activeView, onNavigate }: RibbonNavProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const c = theme.colors;
 
   return (
     <nav style={{
@@ -56,26 +57,26 @@ export function RibbonNav({ activeView, onNavigate }: RibbonNavProps) {
               border: 'none',
               cursor: 'pointer',
               background: isActive
-                ? `linear-gradient(180deg, #4a2e18 0%, #342010 50%, #2a1a0a 100%)`
-                : `linear-gradient(180deg, #3a2410 0%, #2a1a0a 100%)`,
-              color: isActive ? theme.colors.accent : theme.colors.textMuted,
+                ? `linear-gradient(180deg, ${c.bgHover} 0%, ${c.bgCard} 50%, ${c.bgSurface} 100%)`
+                : `linear-gradient(180deg, ${c.border} 0%, ${c.bgSurface} 100%)`,
+              color: isActive ? c.accent : c.textMuted,
               fontSize: isActive ? theme.fonts.sizeMd : theme.fonts.sizeSm,
               fontWeight: isActive ? 700 : 400,
               fontFamily: theme.fonts.family,
-              borderTop: `1px solid ${isActive ? theme.colors.accent : theme.colors.border}`,
-              borderLeft: `1px solid ${isActive ? theme.colors.accent : theme.colors.border}`,
-              borderRight: `1px solid ${isActive ? theme.colors.accent : theme.colors.border}`,
+              borderTop: `1px solid ${isActive ? c.accent : c.border}`,
+              borderLeft: `1px solid ${isActive ? c.accent : c.border}`,
+              borderRight: `1px solid ${isActive ? c.accent : c.border}`,
               borderBottom: 'none',
               borderRadius: `${theme.radius.sm}px ${theme.radius.sm}px 0 0`,
               boxShadow: isActive
-                ? `0 -4px 12px rgba(196,152,48,0.15), inset 0 1px 0 rgba(212,168,64,0.2)`
+                ? `0 -4px 12px ${c.accent}26, inset 0 1px 0 ${c.accent}33`
                 : 'none',
               whiteSpace: 'nowrap' as const,
               overflow: 'hidden' as const,
             }}
             whileHover={{
               height: isActive ? 54 : 42,
-              color: theme.colors.accentHover,
+              color: c.accentHover,
             }}
           >
             {/* Torn edge effect — bottom */}
@@ -94,7 +95,7 @@ export function RibbonNav({ activeView, onNavigate }: RibbonNavProps) {
             >
               <path
                 d={`M0,0 Q2,5 5,1 Q8,6 12,2 Q16,5 20,1 Q24,6 28,2 Q32,5 36,0 Q40,6 44,2 Q48,5 52,1 Q56,6 60,2 Q64,5 68,0 Q72,6 76,2 Q80,5 84,1 Q88,6 92,2 Q96,5 100,0 L100,6 L0,6 Z`}
-                fill={isActive ? '#2a1a0a' : '#1a0e06'}
+                fill={isActive ? c.bgSurface : c.bg}
               />
             </svg>
             {/* Gold highlight on active ribbon */}
@@ -105,7 +106,7 @@ export function RibbonNav({ activeView, onNavigate }: RibbonNavProps) {
                 left: 0,
                 right: 0,
                 height: 2,
-                background: `linear-gradient(90deg, transparent 0%, ${theme.colors.accent} 30%, ${theme.colors.accent} 70%, transparent 100%)`,
+                background: `linear-gradient(90deg, transparent 0%, ${c.accent} 30%, ${c.accent} 70%, transparent 100%)`,
                 opacity: 0.6,
               }} />
             )}

@@ -22,7 +22,7 @@ export default function AppLayout({ activeView, onNavigate, children }: AppLayou
       display: 'flex', flexDirection: 'column', overflow: 'hidden',
     }}>
       <div style={{
-        height: 32, backgroundColor: '#000000',
+        height: 32, backgroundColor: theme.colors.bgSurface,
         display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
         WebkitAppRegion: 'drag' as never, flexShrink: 0,
       }}>

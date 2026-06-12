@@ -1,0 +1,236 @@
+import { useState, useMemo, useCallback } from 'react';
+import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLibrary } from '../../context/LibraryContext';
+import { useTheme } from '../../theme/ThemeContext';
+import { BookList } from '../Book/BookList';
+import { SeriesCover } from '../Series/SeriesCover';
+import type { LibraryItem, Series, Author, Narrator } from '../../types/abs';
+
+interface SearchPageProps {
+  onBookClick: (book: LibraryItem) => void;
+  onSeriesClick: (series: Series) => void;
+  onAuthorClick: (author: Author) => void;
+  onNarratorClick: (narrator: Narrator) => void;
+}
+
+interface SearchResults {
+  books: LibraryItem[];
+  authors: Author[];
+  series: Series[];
+  narrators: Narrator[];
+}
+
+export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarratorClick }: SearchPageProps) {
+  const { t } = useTranslation();
+  const { books, series, authors, narrators } = useLibrary();
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+
+  const normalizedQuery = query.toLowerCase().trim();
+
+  const results: SearchResults = useMemo(() => {
+    if (!normalizedQuery) return { books: [], authors: [], series: [], narrators: [] };
+
+    const bookMatches = books.filter((b) => {
+      const title = (b.media.metadata?.title ?? b.media.displayTitle ?? b.name ?? '').toLowerCase();
+      const author = (b.media.metadata?.authorName ?? b.author ?? b.media.displayAuthor ?? '').toLowerCase();
+      const narrator = (b.media.metadata?.narratorName ?? '').toLowerCase();
+      const seriesName = (b.media.metadata?.seriesName ?? '').toLowerCase();
+      return title.includes(normalizedQuery)
+        || author.includes(normalizedQuery)
+        || narrator.includes(normalizedQuery)
+        || seriesName.includes(normalizedQuery);
+    });
+
+    const authorMatches = authors.filter((a) =>
+      a.name.toLowerCase().includes(normalizedQuery)
+    );
+
+    const seriesMatches = series.filter((s) =>
+      s.name.toLowerCase().includes(normalizedQuery)
+    );
+
+    const narratorMatches = narrators.filter((n) =>
+      n.name.toLowerCase().includes(normalizedQuery)
+    );
+
+    return { books: bookMatches, authors: authorMatches, series: seriesMatches, narrators: narratorMatches };
+  }, [normalizedQuery, books, series, authors, narrators]);
+
+  const totalResults = results.books.length + results.authors.length + results.series.length + results.narrators.length;
+
+  const handleQueryChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setQuery(e.target.value);
+  }, []);
+
+  const ROOT: CSSProperties = { padding: '24px 32px' };
+  const INPUT_WRAP: CSSProperties = { position: 'relative', marginBottom: 24 };
+  const INPUT: CSSProperties = {
+    width: '100%',
+    padding: '12px 16px 12px 44px',
+    fontSize: theme.fonts.sizeMd,
+    backgroundColor: theme.colors.bgInput,
+    color: theme.colors.textPrimary,
+    border: `1px solid ${theme.colors.border}`,
+    borderRadius: theme.radius.md,
+    outline: 'none',
+    fontFamily: theme.fonts.family,
+    boxSizing: 'border-box' as const,
+  };
+  const SEARCH_ICON: CSSProperties = {
+    position: 'absolute',
+    left: 14,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    fontSize: 16,
+    color: theme.colors.textMuted,
+    pointerEvents: 'none',
+  };
+  const SECTION_TITLE: CSSProperties = {
+    fontSize: theme.fonts.sizeSm,
+    fontWeight: 600,
+    color: theme.colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    margin: '16px 0 8px 0',
+  };
+  const GRID: CSSProperties = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+    gap: 16,
+    marginBottom: 24,
+  };
+  const CARD: CSSProperties = {
+    cursor: 'pointer',
+    transition: 'transform 0.15s ease',
+    textAlign: 'center' as const,
+  };
+  const AVATAR: CSSProperties = {
+    width: 80,
+    height: 80,
+    borderRadius: '50%',
+    backgroundColor: theme.colors.bgHover,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: 28,
+    color: theme.colors.textMuted,
+    margin: '0 auto 8px',
+    overflow: 'hidden',
+  };
+  const NAME: CSSProperties = {
+    fontSize: theme.fonts.sizeSm,
+    fontWeight: 600,
+    color: theme.colors.textSecondary,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    margin: 0,
+  };
+  const SUB: CSSProperties = {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    margin: '2px 0 0 0',
+  };
+
+  return (
+    <div style={ROOT}>
+      <div style={INPUT_WRAP}>
+        <span style={SEARCH_ICON}>🔍</span>
+        <input
+          type="text"
+          value={query}
+          onChange={handleQueryChange}
+          placeholder={t('search.placeholder')}
+          style={INPUT}
+          autoFocus
+        />
+      </div>
+
+      {!normalizedQuery && (
+        <p style={{ color: theme.colors.textFaint, fontSize: theme.fonts.sizeMd, textAlign: 'center', marginTop: 40 }}>
+          {t('search.placeholder')}
+        </p>
+      )}
+
+      {normalizedQuery && totalResults === 0 && (
+        <p style={{ color: theme.colors.textFaint, fontSize: theme.fonts.sizeMd, textAlign: 'center', marginTop: 40 }}>
+          {t('search.noResults')}
+        </p>
+      )}
+
+      {results.books.length > 0 && (
+        <>
+          <h3 style={SECTION_TITLE}>{t('search.books')} ({results.books.length})</h3>
+          <BookList books={results.books} onBookClick={onBookClick} />
+        </>
+      )}
+
+      {results.authors.length > 0 && (
+        <>
+          <h3 style={SECTION_TITLE}>{t('search.authors')} ({results.authors.length})</h3>
+          <div style={GRID}>
+            {results.authors.map((author) => (
+              <div
+                key={author.id}
+                style={CARD}
+                onClick={() => onAuthorClick(author)}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <div style={AVATAR}>
+                  {author.name.charAt(0).toUpperCase()}
+                </div>
+                <p style={NAME} title={author.name}>{author.name}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {results.series.length > 0 && (
+        <>
+          <h3 style={SECTION_TITLE}>{t('search.series')} ({results.series.length})</h3>
+          <div style={GRID}>
+            {results.series.map((s) => (
+              <div
+                key={s.id}
+                style={CARD}
+                onClick={() => onSeriesClick(s)}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <SeriesCover books={s.books} size={140} />
+                <p style={NAME} title={s.name}>{s.name}</p>
+                <p style={SUB}>{t('booksCount', { count: (s.books ?? []).length })}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {results.narrators.length > 0 && (
+        <>
+          <h3 style={SECTION_TITLE}>{t('search.narrators')} ({results.narrators.length})</h3>
+          <div style={GRID}>
+            {results.narrators.map((narrator) => (
+              <div
+                key={narrator.id}
+                style={CARD}
+                onClick={() => onNarratorClick(narrator)}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <div style={AVATAR}>
+                  {narrator.name.charAt(0).toUpperCase()}
+                </div>
+                <p style={NAME} title={narrator.name}>{narrator.name}</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -14,6 +14,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { key: 'home', icon: '🏠', labelKey: 'sidebar.home' },
+  { key: 'search', icon: '🔍', labelKey: 'sidebar.search' },
   { key: 'continue', icon: '📖', labelKey: 'sidebar.continueListening' },
   { key: 'library', icon: '📚', labelKey: 'sidebar.library' },
   { key: 'series', icon: '📦', labelKey: 'sidebar.series' },

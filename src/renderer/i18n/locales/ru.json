@@ -48,6 +48,7 @@
   },
   "sidebar": {
     "home": "Главная",
+    "search": "Поиск",
     "continueListening": "Продолжить слушать",
     "library": "Библиотека",
     "series": "Серии",
@@ -56,6 +57,14 @@
     "narrators": "Чтецы",
     "stats": "Статистика",
     "settings": "Настройки"
+  },
+  "search": {
+    "placeholder": "Поиск книг, авторов, серий...",
+    "noResults": "Ничего не найдено",
+    "books": "Книги",
+    "authors": "Авторы",
+    "series": "Серии",
+    "narrators": "Чтецы"
   },
   "home": {
     "continueListening": "Продолжить слушать",

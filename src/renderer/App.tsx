@@ -17,6 +17,7 @@ import { AuthorsPage } from './components/Author/AuthorsPage';
 import { AuthorDetail } from './components/Author/AuthorDetail';
 import { NarratorsPage } from './components/Narrator/NarratorsPage';
 import { NarratorDetail } from './components/Narrator/NarratorDetail';
+import { SearchPage } from './components/Search/SearchPage';
 import { StatsPage } from './components/Stats/StatsPage';
 import { StatsProvider } from './context/StatsContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
@@ -97,14 +98,23 @@ function AppContent() {
           onAuthorClick={(author) => handleAuthorClick(author)}
           onNarratorClick={(narrator) => handleNarratorClick(narrator)}
           onSeriesClick={(seriesPartial) => {
-            const full = librarySeries.find((s) => s.id === seriesPartial.id) ?? seriesPartial;
-            handleSeriesClick(full);
+            const full = librarySeries.find((s) => s.id === seriesPartial.id);
+            if (full) handleSeriesClick(full);
           }}
         />
       );
     }
 
     switch (activeView) {
+      case 'search':
+        return (
+          <SearchPage
+            onBookClick={handleBookClick}
+            onSeriesClick={handleSeriesClick}
+            onAuthorClick={handleAuthorClick}
+            onNarratorClick={handleNarratorClick}
+          />
+        );
       case 'home':
         return <HomePage onBookClick={handleBookClick} />;
       case 'continue':

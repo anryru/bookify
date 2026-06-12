@@ -48,6 +48,7 @@
   },
   "sidebar": {
     "home": "Home",
+    "search": "Search",
     "continueListening": "Continue Listening",
     "library": "Library",
     "series": "Series",
@@ -56,6 +57,14 @@
     "narrators": "Narrators",
     "stats": "Stats",
     "settings": "Settings"
+  },
+  "search": {
+    "placeholder": "Search books, authors, series...",
+    "noResults": "Nothing found",
+    "books": "Books",
+    "authors": "Authors",
+    "series": "Series",
+    "narrators": "Narrators"
   },
   "home": {
     "continueListening": "Continue Listening",

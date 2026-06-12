@@ -177,7 +177,7 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
       {results.books.length > 0 && (
         <>
           <h3 style={SECTION_TITLE}>{t('search.books')} ({results.books.length})</h3>
-          <BookList books={results.books} onBookClick={onBookClick} />
+          <BookList key={normalizedQuery} books={results.books} onBookClick={onBookClick} paginate />
         </>
       )}
 

@@ -1,11 +1,38 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
 import { SeriesCover } from '../Series/SeriesCover';
 import type { LibraryItem, Series, Author, Narrator } from '../../types/abs';
+
+function SearchAvatar({ name, authorId, size }: { name: string; authorId?: string; size: number }) {
+  const { client } = useAuth();
+  const theme = useTheme();
+  const [imgError, setImgError] = useState(false);
+  const imageUrl = authorId ? client?.getAuthorImageUrl(authorId) : undefined;
+
+  if (imageUrl && !imgError) {
+    return (
+      <img src={imageUrl} alt={name} style={{
+        width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0,
+        backgroundColor: theme.colors.bgHover, margin: '0 auto 8px',
+      }} onError={() => setImgError(true)} />
+    );
+  }
+
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: '50%', backgroundColor: theme.colors.bgHover,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: Math.round(size * 0.35), color: theme.colors.textMuted, margin: '0 auto 8px',
+    }}>
+      {name.charAt(0).toUpperCase()}
+    </div>
+  );
+}
 
 interface SearchPageProps {
   onBookClick: (book: LibraryItem) => void;
@@ -106,19 +133,6 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
     transition: 'transform 0.15s ease',
     textAlign: 'center' as const,
   };
-  const AVATAR: CSSProperties = {
-    width: 80,
-    height: 80,
-    borderRadius: '50%',
-    backgroundColor: theme.colors.bgHover,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: 28,
-    color: theme.colors.textMuted,
-    margin: '0 auto 8px',
-    overflow: 'hidden',
-  };
   const NAME: CSSProperties = {
     fontSize: theme.fonts.sizeSm,
     fontWeight: 600,
@@ -179,9 +193,7 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
                 onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
               >
-                <div style={AVATAR}>
-                  {author.name.charAt(0).toUpperCase()}
-                </div>
+                <SearchAvatar name={author.name} authorId={author.id} size={80} />
                 <p style={NAME} title={author.name}>{author.name}</p>
               </div>
             ))}
@@ -222,9 +234,7 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
                 onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
               >
-                <div style={AVATAR}>
-                  {narrator.name.charAt(0).toUpperCase()}
-                </div>
+                <SearchAvatar name={narrator.name} size={80} />
                 <p style={NAME} title={narrator.name}>{narrator.name}</p>
               </div>
             ))}

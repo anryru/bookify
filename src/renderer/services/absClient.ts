@@ -151,11 +151,18 @@ export class ABSClient {
     return res.libraries;
   }
 
-  async getLibraryItems(libraryId: string): Promise<LibraryItem[]> {
-    const res = await this.request<{ results: LibraryItem[] }>(
-      `/api/libraries/${libraryId}/items?limit=1000`
+  async getLibraryItems(
+    libraryId: string,
+    options?: { limit?: number; offset?: number }
+  ): Promise<{ items: LibraryItem[]; total: number }> {
+    const params = new URLSearchParams();
+    if (options?.limit != null) params.set('limit', String(options.limit));
+    if (options?.offset != null) params.set('offset', String(options.offset));
+    const query = params.toString();
+    const res = await this.request<{ results: LibraryItem[]; total?: number }>(
+      `/api/libraries/${libraryId}/items${query ? '?' + query : '?limit=1000'}`
     );
-    return res.results;
+    return { items: res.results, total: res.total ?? res.results.length };
   }
 
   async getItem(itemId: string): Promise<LibraryItem> {

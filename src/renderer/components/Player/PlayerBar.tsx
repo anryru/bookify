@@ -92,13 +92,7 @@ export function PlayerBar() {
   };
 
   if (!currentBook) {
-    return (
-      <div style={BAR_STYLE}>
-        <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>
-          {t('player.noBookPlaying')}
-        </span>
-      </div>
-    );
+    return null;
   }
 
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);

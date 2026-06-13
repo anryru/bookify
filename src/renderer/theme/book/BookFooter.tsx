@@ -64,23 +64,7 @@ export function BookFooter() {
   const volumePercent = Math.round(volume * 100);
 
   if (!currentBook) {
-    return (
-      <div style={{
-        background: `linear-gradient(180deg, ${c.bgOverlay} 0%, ${c.bg} 100%)`,
-        borderTop: `1px solid ${c.border}`,
-        padding: '10px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: 72,
-        flexShrink: 0,
-        fontFamily: theme.fonts.family,
-      }}>
-        <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeMd }}>
-          {t('player.noBookPlaying')}
-        </span>
-      </div>
-    );
+    return null;
   }
 
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);

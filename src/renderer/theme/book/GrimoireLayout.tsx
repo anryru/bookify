@@ -9,6 +9,7 @@ interface GrimoireLayoutProps {
   onNavigate: (view: string) => void;
   children: ReactNode;
   playerBar: ReactNode;
+  hasPlayer: boolean;
 }
 
 const MINIMIZE = '–';
@@ -21,7 +22,7 @@ const pageVariants = {
   exit: { opacity: 0, x: -60, rotateY: 2 },
 };
 
-export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: GrimoireLayoutProps) {
+export function GrimoireLayout({ activeView, onNavigate, children, playerBar, hasPlayer }: GrimoireLayoutProps) {
   const theme = useTheme();
   const c = theme.colors;
 
@@ -141,9 +142,8 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
             minHeight: 0,
             position: 'relative',
             display: 'flex', flexDirection: 'column',
-            perspective: 1200,
           }}>
-            <BookFrame>
+            <BookFrame hasPlayer={hasPlayer}>
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeView}

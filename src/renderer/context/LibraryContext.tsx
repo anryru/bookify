@@ -18,6 +18,9 @@ import type {
   AudioBookmark,
 } from '../types/abs';
 
+const INITIAL_LIMIT = 50;
+const BATCH_SIZE = 50;
+
 interface LibraryContextType {
   libraries: Library[];
   books: LibraryItem[];
@@ -29,9 +32,12 @@ interface LibraryContextType {
   recentlyAdded: LibraryItem[];
   bookmarks: Record<string, AudioBookmark[]>;
   loading: boolean;
+  loadingMore: boolean;
+  hasMoreBooks: boolean;
   error: string | null;
   refresh: () => Promise<void>;
   refreshBookmarks: () => Promise<void>;
+  loadMoreBooks: () => Promise<void>;
 }
 
 const LibraryContext = createContext<LibraryContextType | null>(null);
@@ -57,16 +63,36 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [recentlyAdded, setRecentlyAdded] = useState<LibraryItem[]>([]);
   const [bookmarks, setBookmarks] = useState<Record<string, AudioBookmark[]>>({});
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMoreBooks, setHasMoreBooks] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const userRef = useRef(user);
   useEffect(() => { userRef.current = user; }, [user]);
 
-  const loadData = useCallback(async () => {
+  const bookOffsetsRef = useRef<Map<string, number>>(new Map());
+  const totalBooksRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+
+  const buildRecentlyAdded = useCallback((allBooks: LibraryItem[]) => {
+    const sorted = [...allBooks].sort((a, b) => {
+      if (typeof a.addedAt === 'number' && typeof b.addedAt === 'number') {
+        return b.addedAt - a.addedAt;
+      }
+      return b.media.duration - a.media.duration;
+    });
+    setRecentlyAdded(sorted);
+  }, []);
+
+  const loadInitial = useCallback(async () => {
     if (!client) return;
 
     setLoading(true);
     setError(null);
+    setBooks([]);
+    setHasMoreBooks(true);
+    bookOffsetsRef.current = new Map();
+    totalBooksRef.current = 0;
 
     try {
       // Fetch libraries and in-progress items in parallel
@@ -78,24 +104,28 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setLibraries(libs);
       setInProgress(progressItems);
 
-      // Fetch items from all book-type libraries in parallel
+      // Fetch first batch of books (limit=50 per library)
       const bookLibraries = libs.filter((lib) => lib.mediaType === 'book');
-      const allItemsResults = await Promise.all(
-        bookLibraries.map((lib) => client.getLibraryItems(lib.id))
+      const firstBatchResults = await Promise.all(
+        bookLibraries.map((lib) =>
+          client.getLibraryItems(lib.id, { limit: INITIAL_LIMIT, offset: 0 })
+        )
       );
-      const allBooks = allItemsResults.flat();
-      setBooks(allBooks);
 
-      // Build recentlyAdded: sort by addedAt if available, otherwise by duration
-      const sorted = [...allBooks].sort((a, b) => {
-        if (typeof a.addedAt === 'number' && typeof b.addedAt === 'number') {
-          return b.addedAt - a.addedAt;
-        }
-        return b.media.duration - a.media.duration;
-      });
-      setRecentlyAdded(sorted);
+      const firstBatch: LibraryItem[] = [];
+      for (let i = 0; i < bookLibraries.length; i++) {
+        const lib = bookLibraries[i];
+        const result = firstBatchResults[i];
+        firstBatch.push(...result.items);
+        bookOffsetsRef.current.set(lib.id, result.items.length);
+        totalBooksRef.current += result.total;
+      }
 
-      // Fetch series, collections, authors, narrators (per book library) in parallel
+      setBooks(firstBatch);
+      buildRecentlyAdded(firstBatch);
+      setHasMoreBooks(firstBatch.length < totalBooksRef.current);
+
+      // Fetch series, collections, authors, narrators in parallel
       const [seriesResults, collectionResults, authorResults, narratorResults] = await Promise.all([
         Promise.all(bookLibraries.map((lib) => client.getSeries(lib.id))),
         Promise.all(bookLibraries.map((lib) => client.getCollections(lib.id))),
@@ -107,7 +137,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setAuthors(authorResults.flat());
       setNarrators(narratorResults.flat());
 
-      // Build bookmarks map from latest user data via ref
+      // Build bookmarks map
       const currentUser = userRef.current;
       if (currentUser?.bookmarks) {
         const bmMap: Record<string, AudioBookmark[]> = {};
@@ -125,11 +155,64 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [client]);
+  }, [client, buildRecentlyAdded]);
+
+  const loadMoreBooks = useCallback(async () => {
+    if (!client || loadingMoreRef.current || !hasMoreBooks) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+
+    try {
+      const bookLibraries = libraries.filter((lib) => lib.mediaType === 'book');
+      const batchResults = await Promise.all(
+        bookLibraries.map((lib) => {
+          const offset = bookOffsetsRef.current.get(lib.id) ?? 0;
+          const libTotal = totalBooksRef.current; // approximate
+          if (offset >= libTotal) return Promise.resolve({ items: [], total: 0 });
+          return client.getLibraryItems(lib.id, { limit: BATCH_SIZE, offset });
+        })
+      );
+
+      const newBooks: LibraryItem[] = [];
+      for (let i = 0; i < bookLibraries.length; i++) {
+        const lib = bookLibraries[i];
+        const result = batchResults[i];
+        if (result.items.length > 0) {
+          newBooks.push(...result.items);
+          bookOffsetsRef.current.set(lib.id, (bookOffsetsRef.current.get(lib.id) ?? 0) + result.items.length);
+        }
+      }
+
+      if (newBooks.length > 0) {
+        setBooks((prev) => {
+          const existingIds = new Set(prev.map((b) => b.id));
+          const deduped = newBooks.filter((b) => !existingIds.has(b.id));
+          if (deduped.length === 0) return prev;
+          const merged = [...prev, ...deduped];
+          buildRecentlyAdded(merged);
+          return merged;
+        });
+        setHasMoreBooks(
+          Array.from(bookOffsetsRef.current.values()).some((offset, i) => {
+            const lib = bookLibraries[i];
+            return offset < (totalBooksRef.current ?? Infinity);
+          })
+        );
+      } else {
+        setHasMoreBooks(false);
+      }
+    } catch {
+      // Silently fail — user still has the books already loaded
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [client, libraries, hasMoreBooks, buildRecentlyAdded]);
 
   const refresh = useCallback(async () => {
-    await loadData();
-  }, [loadData]);
+    await loadInitial();
+  }, [loadInitial]);
 
   const refreshBookmarks = useCallback(async () => {
     if (!client) return;
@@ -150,7 +233,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isAuthenticated) {
-      loadData();
+      loadInitial();
     } else {
       setLibraries([]);
       setBooks([]);
@@ -162,8 +245,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setRecentlyAdded([]);
       setBookmarks({});
       setError(null);
+      setHasMoreBooks(true);
     }
-  }, [isAuthenticated, loadData]);
+  }, [isAuthenticated, loadInitial]);
 
   const value: LibraryContextType = {
     libraries,
@@ -176,9 +260,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     recentlyAdded,
     bookmarks,
     loading,
+    loadingMore,
+    hasMoreBooks,
     error,
     refresh,
     refreshBookmarks,
+    loadMoreBooks,
   };
 
   return (

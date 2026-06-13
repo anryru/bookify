@@ -1,19 +1,20 @@
 import { type ReactNode } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { LeftSidebar } from './LeftSidebar';
-import { PlayerBar } from '../Player/PlayerBar';
 
 interface AppLayoutProps {
   activeView: string;
   onNavigate: (view: string) => void;
   children: ReactNode;
+  playerBar: ReactNode;
+  hasPlayer: boolean;
 }
 
 const MINIMIZE = '–';
 const MAXIMIZE = '□';
 const CLOSE = '✕';
 
-export default function AppLayout({ activeView, onNavigate, children }: AppLayoutProps) {
+export default function AppLayout({ activeView, onNavigate, children, playerBar, hasPlayer }: AppLayoutProps) {
   const theme = useTheme();
 
   return (
@@ -54,7 +55,7 @@ export default function AppLayout({ activeView, onNavigate, children }: AppLayou
           backgroundColor: theme.colors.bg,
           overflowY: 'hidden',
           overflowX: 'hidden',
-          paddingBottom: 80,
+          paddingBottom: hasPlayer ? 20 : 0,
           fontFamily: theme.fonts.family,
           display: 'flex', flexDirection: 'column',
         }}>
@@ -64,7 +65,7 @@ export default function AppLayout({ activeView, onNavigate, children }: AppLayou
         </main>
       </div>
 
-      <PlayerBar />
+      {playerBar}
     </div>
   );
 }

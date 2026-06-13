@@ -9,7 +9,7 @@ interface HomePageProps {
 
 export function HomePage({ onBookClick }: HomePageProps) {
   const { t } = useTranslation();
-  const { inProgress, recentlyAdded, loading } = useLibrary();
+  const { inProgress, recentlyAdded, loading, hasMoreBooks, loadingMore, loadMoreBooks } = useLibrary();
 
   if (loading) {
     return <p>{t('home.loading')}</p>;
@@ -34,7 +34,14 @@ export function HomePage({ onBookClick }: HomePageProps) {
       {recentlyAdded.length > 0 && (
         <section>
           <h2>{t('home.recentlyAdded')}</h2>
-          <BookList books={recentlyAdded} onBookClick={onBookClick} />
+          <BookList
+            books={recentlyAdded}
+            onBookClick={onBookClick}
+            infiniteScroll
+            hasMore={hasMoreBooks}
+            loadingMore={loadingMore}
+            onLoadMore={loadMoreBooks}
+          />
         </section>
       )}
     </div>

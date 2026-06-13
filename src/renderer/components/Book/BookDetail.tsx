@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { usePlayer } from '../../context/PlayerContext';
@@ -153,15 +154,15 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   const chapters = fullBook.media.chapters ?? [];
 
   if (showReader) {
-    return (
+    return createPortal(
       <div style={{
-        position: 'fixed', inset: 0, zIndex: 1000,
+        position: 'fixed', inset: 0, zIndex: 9999,
         background: theme.colors.bg, display: 'flex', flexDirection: 'column',
       }}>
         <button
           onClick={() => setShowReader(false)}
           style={{
-            position: 'absolute', top: 2, right: 2, zIndex: 1001,
+            position: 'fixed', top: 38, right: 52, zIndex: 10000,
             background: theme.colors.bgSurface, color: theme.colors.textSecondary,
             border: `1px solid ${theme.colors.border}`, borderRadius: theme.radius.md,
             padding: '4px 12px', cursor: 'pointer', fontSize: theme.fonts.sizeSm,
@@ -173,7 +174,8 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
         <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '32px 36px' }}>
           <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -182,6 +184,7 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
       backgroundColor: theme.colors.bg,
       color: theme.colors.textPrimary,
       padding: '24px 32px',
+      minHeight: 845,
       fontFamily: theme.fonts.family,
     }}>
       {onBack && (

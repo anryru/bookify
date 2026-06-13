@@ -6,6 +6,7 @@ import { AuthScreen } from './components/Auth/AuthScreen';
 import AppLayout from './components/Layout/AppLayout';
 import { GrimoireLayout } from './theme/book/GrimoireLayout';
 import { BookFooter } from './theme/book/BookFooter';
+import { PlayerBar } from './components/Player/PlayerBar';
 import { HomePage } from './components/Home/HomePage';
 import { BookList } from './components/Book/BookList';
 import { BookDetail } from './components/Book/BookDetail';
@@ -200,25 +201,21 @@ function AppContent() {
     }
   };
 
-  const playerBar = <BookFooter />;
+  const playerBar = isGrimoire ? <BookFooter /> : <PlayerBar />;
 
   const themeMode: ThemeMode = settings.theme ?? 'dark';
 
-  if (isGrimoire) {
-    return (
-      <ThemeProvider design={settings.design} themeMode={themeMode}>
-        <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar}>
-          {renderContent()}
-        </GrimoireLayout>
-      </ThemeProvider>
-    );
-  }
-
   return (
     <ThemeProvider design={settings.design} themeMode={themeMode}>
-      <AppLayout activeView={activeView} onNavigate={handleNavigate}>
-        {renderContent()}
-      </AppLayout>
+      {isGrimoire ? (
+        <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
+          {renderContent()}
+        </GrimoireLayout>
+      ) : (
+        <AppLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
+          {renderContent()}
+        </AppLayout>
+      )}
     </ThemeProvider>
   );
 }

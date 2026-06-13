@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
@@ -16,13 +16,52 @@ interface BookListProps {
   onBookClick?: (book: LibraryItem) => void;
   getBookNumber?: (book: LibraryItem, index: number) => number | string | undefined;
   paginate?: boolean;
+  infiniteScroll?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
-export function BookList({ books, title, onBookClick, getBookNumber, paginate }: BookListProps) {
+export function BookList({
+  books,
+  title,
+  onBookClick,
+  getBookNumber,
+  paginate,
+  infiniteScroll,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: BookListProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { settings } = useSettings();
   const [page, setPage] = useState(0);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Infinite scroll: observe sentinel element
+  const handleIntersect = useCallback(
+    (entries: IntersectionObserverEntry[]) => {
+      const entry = entries[0];
+      if (entry.isIntersecting && hasMore && !loadingMore && onLoadMore) {
+        onLoadMore();
+      }
+    },
+    [hasMore, loadingMore, onLoadMore]
+  );
+
+  useEffect(() => {
+    if (!infiniteScroll || !sentinelRef.current) return;
+
+    const observer = new IntersectionObserver(handleIntersect, {
+      root: null,
+      rootMargin: '200px', // start loading 200px before reaching the bottom
+      threshold: 0,
+    });
+
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [infiniteScroll, handleIntersect, books.length]);
 
   const titleStyle: CSSProperties = {
     margin: '0 0 16px 0',
@@ -62,11 +101,13 @@ export function BookList({ books, title, onBookClick, getBookNumber, paginate }:
             key={book.id}
             book={book}
             onClick={onBookClick ? () => onBookClick(book) : undefined}
-            bookNumber={getBookNumber?.(book, page * PAGE_SIZE + i)}
+            bookNumber={getBookNumber?.(book, paginate ? page * PAGE_SIZE + i : i)}
           />
         ))}
       </div>
-      {totalPages > 1 && (
+
+      {/* Pagination controls (only when paginate=true, e.g. SearchPage) */}
+      {totalPages > 1 && paginate && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 16 }}>
           <button
             onClick={() => setPage((p) => Math.max(0, p - 1))}
@@ -103,6 +144,17 @@ export function BookList({ books, title, onBookClick, getBookNumber, paginate }:
           >
             ›
           </button>
+        </div>
+      )}
+
+      {/* Infinite scroll sentinel + loading indicator */}
+      {infiniteScroll && (
+        <div ref={sentinelRef} style={{ display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
+          {loadingMore && (
+            <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
+              {t('common.loading')}
+            </span>
+          )}
         </div>
       )}
     </div>

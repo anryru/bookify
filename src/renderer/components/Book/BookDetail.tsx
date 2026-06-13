@@ -161,15 +161,16 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
         <button
           onClick={() => setShowReader(false)}
           style={{
-            position: 'absolute', top: 12, right: 12, zIndex: 1001,
+            position: 'absolute', top: 2, right: 2, zIndex: 1001,
             background: theme.colors.bgSurface, color: theme.colors.textSecondary,
             border: `1px solid ${theme.colors.border}`, borderRadius: theme.radius.md,
-            padding: '6px 14px', cursor: 'pointer', fontSize: theme.fonts.sizeSm,
+            padding: '4px 12px', cursor: 'pointer', fontSize: theme.fonts.sizeSm,
+            lineHeight: 1.2,
           }}
         >
-          ✕ Close
+          ✕
         </button>
-        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '32px 36px' }}>
           <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
         </div>
       </div>
@@ -180,9 +181,7 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
     <div style={{
       backgroundColor: theme.colors.bg,
       color: theme.colors.textPrimary,
-      minHeight: '100vh',
       padding: '24px 32px',
-      overflowY: 'auto',
       fontFamily: theme.fonts.family,
     }}>
       {onBack && (

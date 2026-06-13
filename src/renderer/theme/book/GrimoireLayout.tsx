@@ -138,9 +138,10 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
           {/* Page content */}
           <div style={{
             flex: 1,
-            overflowY: 'auto',
-            overflowX: 'hidden',
+            minHeight: 0,
             position: 'relative',
+            display: 'flex', flexDirection: 'column',
+            perspective: 1200,
           }}>
             <BookFrame>
               <AnimatePresence mode="wait">
@@ -151,7 +152,7 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar }: 
                   animate="animate"
                   exit="exit"
                   transition={{ duration: 0.35, ease: 'easeInOut' }}
-                  style={{ perspective: 1200 }}
+                  style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
                 >
                   {children}
                 </motion.div>

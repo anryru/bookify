@@ -159,13 +159,13 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
         const styles = `
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          html { height: 100%; }
-          body { min-height: 100%; font-family: Georgia, 'Times New Roman', serif; background: #f5f0e8; color: #333; }
-          #root { position: relative; width: 100%; min-height: 100vh; }
-          .toolbar { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: #e8e0d0; border-bottom: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 10; }
+          html, body { height: 100%; overflow: hidden; }
+          body { font-family: Georgia, 'Times New Roman', serif; background: #f5f0e8; color: #333; }
+          #app { display: flex; flex-direction: column; height: 100%; }
+          .toolbar { flex-shrink: 0; height: 40px; background: #e8e0d0; border-bottom: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 8px; }
           .toolbar button { background: none; border: none; color: #333; font-size: 20px; cursor: pointer; padding: 4px 12px; }
           .toolbar span { font-size: 12px; color: #666; }
-          .viewer { padding: 64px 24px 24px; min-height: 100vh; }
+          .viewer { flex: 1; overflow-y: auto; padding: 24px 48px 48px; }
           .section { max-width: 700px; margin: 0 auto 2em; line-height: 1.8; font-size: 18px; }
           .section img { max-width: 100%; height: auto; }
           .section svg { max-width: 100%; height: auto; }
@@ -176,6 +176,19 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         `;
 
         const sectionsJSON = JSON.stringify(sectionHTMLs);
+
+        // Build href → section index map for link navigation
+        const hrefToIndex = new Map<string, number>();
+        hrefs.forEach((href, idx) => {
+          hrefToIndex.set(href, idx);
+          // Also map by filename only (e.g. "notes.xhtml")
+          const fileName = href.split('/').pop() || href;
+          if (!hrefToIndex.has(fileName)) hrefToIndex.set(fileName, idx);
+          // Also map by filename without fragment (e.g. "notes.xhtml#note1")
+          const baseName = fileName.split('#')[0];
+          if (baseName && !hrefToIndex.has(baseName)) hrefToIndex.set(baseName, idx);
+        });
+        const hrefMapJSON = JSON.stringify(Object.fromEntries(hrefToIndex));
 
         const html = `<!DOCTYPE html>
 <html>
@@ -189,7 +202,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   <div class="spinner"></div>
   <span>Loading book...</span>
 </div>
-<div id="app" style="display:none;position:relative;width:100%;height:100vh;">
+<div id="app" style="display:none;">
   <div class="toolbar">
     <button id="prevBtn">‹</button>
     <span id="pageInfo">1 / ${hrefs.length}</span>
@@ -199,6 +212,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 </div>
 <script>
 var sections = ${sectionsJSON};
+var hrefMap = ${hrefMapJSON};
 var current = 0;
 var viewer = document.getElementById('viewer');
 var pageInfo = document.getElementById('pageInfo');
@@ -209,6 +223,42 @@ function showSection(idx) {
   viewer.innerHTML = '<div class="section">' + sections[idx] + '</div>';
   viewer.scrollTop = 0;
   pageInfo.textContent = (idx + 1) + ' / ' + sections.length;
+  // Re-attach link handlers after content change
+  attachLinkHandlers();
+}
+
+function resolveHref(href) {
+  // Strip fragment (#note1)
+  var base = href.split('#')[0];
+  // Try full path, then filename only
+  if (hrefMap[href] !== undefined) return hrefMap[href];
+  if (hrefMap[base] !== undefined) return hrefMap[base];
+  var fileName = base.split('/').pop() || base;
+  if (hrefMap[fileName] !== undefined) return hrefMap[fileName];
+  return -1;
+}
+
+function attachLinkHandlers() {
+  var links = viewer.querySelectorAll('a[href]');
+  links.forEach(function(a) {
+    a.addEventListener('click', function(e) {
+      var href = a.getAttribute('href');
+      if (!href) return;
+      // External links — open in new tab
+      if (href.startsWith('http://') || href.startsWith('https://')) {
+        e.preventDefault();
+        window.open(href, '_blank');
+        return;
+      }
+      // Internal link — try to resolve to a section
+      var idx = resolveHref(href);
+      if (idx >= 0) {
+        e.preventDefault();
+        showSection(idx);
+      }
+      // If not found, let it do nothing (broken link)
+    });
+  });
 }
 
 document.getElementById('prevBtn').addEventListener('click', function() { showSection(current - 1); });
@@ -260,7 +310,7 @@ showSection(0);
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: '#f5f0e8' }}>
+    <div style={{ width: '100%', height: '100%', background: '#f5f0e8', position: 'relative' }}>
       {loading && (
         <div style={{
           position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
@@ -278,7 +328,7 @@ showSection(0);
       {readerHtml && (
         <iframe
           srcDoc={readerHtml}
-          style={{ width: '100%', height: '100vh', border: 'none', display: 'block' }}
+          style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
           sandbox="allow-scripts"
           title="E-book Reader"
         />

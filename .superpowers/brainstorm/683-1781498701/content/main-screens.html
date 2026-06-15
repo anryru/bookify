@@ -1,0 +1,117 @@
+<h2>Главный экран — какие секции?</h2>
+<p class="subtitle">Что видит пользователь при запуске? Можно выбрать несколько.</p>
+
+<div class="options" data-multiselect>
+  <div class="option" data-choice="hero" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <div style="display:flex; gap:12px; align-items:center;">
+        <div style="width:60px; height:60px; border-radius:8px; background: linear-gradient(135deg, #9382ff, #6366f1); box-shadow: 0 4px 20px rgba(99,102,241,0.4); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:20px;">📖</div>
+        <div style="flex:1;">
+          <h3 style="margin:0; color:#e0d8ff;">Hero Player</h3>
+          <p style="margin:2px 0 0; font-size:12px; opacity:0.6;">Болькая карточка текущей книги с обложкой, прогрессом и кнопкой play. Всегда наверху.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="books-grid" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <div style="display:flex; gap:8px; align-items:flex-start;">
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; flex-shrink:0;">
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(147,130,255,0.3), rgba(99,102,241,0.15)); border:1px solid rgba(147,130,255,0.2);"></div>
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(100,200,255,0.25), rgba(59,130,246,0.1)); border:1px solid rgba(100,200,255,0.15);"></div>
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(168,85,247,0.2), rgba(147,130,255,0.1)); border:1px solid rgba(168,85,247,0.15);"></div>
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(100,200,255,0.1)); border:1px solid rgba(99,102,241,0.15);"></div>
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(147,130,255,0.15), rgba(168,85,247,0.2)); border:1px solid rgba(147,130,255,0.1);"></div>
+          <div style="width:36px; height:36px; border-radius:6px; background: linear-gradient(135deg, rgba(100,200,255,0.15), rgba(99,102,241,0.2)); border:1px solid rgba(100,200,255,0.1);"></div>
+        </div>
+        <div style="flex:1;">
+          <h3 style="margin:0; color:#e0d8ff;">Сетка обложек</h3>
+          <p style="margin:2px 0 0; font-size:12px; opacity:0.6;">Красивая сетка книг с hover-анимациями — обложки слегка приподнимаются, появляется кнопка play.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="continue" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; flex-direction:column; gap:4px; flex-shrink:0;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <div style="width:28px; height:28px; border-radius:4px; background: rgba(147,130,255,0.2); border:1px solid rgba(147,130,255,0.15);"></div>
+            <div>
+              <div style="width:80px; height:5px; background:rgba(255,255,255,0.15); border-radius:2px;"></div>
+              <div style="width:50px; height:4px; background:rgba(147,130,255,0.3); border-radius:2px; margin-top:3px;"></div>
+            </div>
+          </div>
+          <div style="width:100%; height:3px; background:rgba(147,130,255,0.2); border-radius:2px; margin-top:2px;">
+            <div style="width:60%; height:100%; background:linear-gradient(90deg, #9382ff, #6366f1); border-radius:2px;"></div>
+          </div>
+        </div>
+        <div style="flex:1; margin-left:8px;">
+          <h3 style="margin:0; color:#e0d8ff;">Продолжить слушать</h3>
+          <p style="margin:2px 0 0; font-size:12px; opacity:0.6;">Горизонтальная карусель книг с прогресс-барами. Вернуться к последним книгам в один клик.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="waveform" onclick="toggleSelect(this)">
+    <div class="letter">D</div>
+    <div class="content">
+      <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
+        <svg width="80" height="32" viewBox="0 0 80 32" style="flex-shrink:0;">
+          <defs>
+            <linearGradient id="waveGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#9382ff"/>
+              <stop offset="100%" stop-color="#6366f1"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="12" width="3" height="8" rx="1.5" fill="url(#waveGrad)" opacity="0.6"/>
+          <rect x="5" y="6" width="3" height="20" rx="1.5" fill="url(#waveGrad)" opacity="0.8"/>
+          <rect x="10" y="10" width="3" height="12" rx="1.5" fill="url(#waveGrad)" opacity="0.5"/>
+          <rect x="15" y="4" width="3" height="24" rx="1.5" fill="url(#waveGrad)" opacity="1"/>
+          <rect x="20" y="8" width="3" height="16" rx="1.5" fill="url(#waveGrad)" opacity="0.7"/>
+          <rect x="25" y="14" width="3" height="4" rx="1.5" fill="url(#waveGrad)" opacity="0.4"/>
+          <rect x="30" y="10" width="3" height="12" rx="1.5" fill="url(#waveGrad)" opacity="0.6"/>
+          <rect x="35" y="2" width="3" height="28" rx="1.5" fill="url(#waveGrad)" opacity="0.9"/>
+          <rect x="40" y="8" width="3" height="16" rx="1.5" fill="url(#waveGrad)" opacity="0.7"/>
+          <rect x="45" y="12" width="3" height="8" rx="1.5" fill="url(#waveGrad)" opacity="0.5"/>
+          <rect x="50" y="6" width="3" height="20" rx="1.5" fill="url(#waveGrad)" opacity="0.8"/>
+          <rect x="55" y="14" width="3" height="4" rx="1.5" fill="url(#waveGrad)" opacity="0.3"/>
+          <rect x="60" y="10" width="3" height="12" rx="1.5" fill="url(#waveGrad)" opacity="0.6"/>
+          <rect x="65" y="4" width="3" height="24" rx="1.5" fill="url(#waveGrad)" opacity="0.9"/>
+          <rect x="70" y="8" width="3" height="16" rx="1.5" fill="url(#waveGrad)" opacity="0.6"/>
+          <rect x="75" y="12" width="3" height="8" rx="1.5" fill="url(#waveGrad)" opacity="0.4"/>
+        </svg>
+        <div>
+          <h3 style="margin:0; color:#e0d8ff;">Waveform визуализация</h3>
+          <p style="margin:2px 0 0; font-size:12px; opacity:0.6;">Анимированная waveform в плеере — столбцы пульсируют в такт аудио. Выглядит шикарно.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="chapter-nav" onclick="toggleSelect(this)">
+    <div class="letter">E</div>
+    <div class="content">
+      <div style="flex-shrink:0; width:40px; display:flex; flex-direction:column; gap:3px;">
+        <div style="width:100%; height:14px; border-radius:3px; background:rgba(147,130,255,0.3); border-left:2px solid #9382ff;"></div>
+        <div style="width:100%; height:14px; border-radius:3px; background:rgba(255,255,255,0.04);"></div>
+        <div style="width:100%; height:14px; border-radius:3px; background:rgba(255,255,255,0.04);"></div>
+        <div style="width:100%; height:14px; border-radius:3px; background:rgba(255,255,255,0.04);"></div>
+      </div>
+      <div style="flex:1; margin-left:12px;">
+        <h3 style="margin:0; color:#e0d8ff;">Глава навигация</h3>
+        <p style="margin:2px 0 0; font-size:12px; opacity:0.6;">Список глав с анимацией текущей — плавное подсвечивание, пульсирующий индикатор.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top: 24px; padding: 16px; background: rgba(99,102,241,0.08); border-radius: 8px; border: 1px solid rgba(99,102,241,0.15);">
+  <p style="margin:0; font-size: 13px; opacity: 0.8;">💡 <b>Можно выбрать несколько</b> — кликни на все секции, которые хочешь видеть на главном экране.</p>
+</div>

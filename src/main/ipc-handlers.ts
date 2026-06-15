@@ -20,6 +20,13 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('window:close', () => {
     BrowserWindow.getFocusedWindow()?.close();
   });
+  ipcMain.handle('window:resize', (_event, deltaWidth: number) => {
+    const win = BrowserWindow.getFocusedWindow();
+    if (win && !win.isMaximized()) {
+      const bounds = win.getBounds();
+      win.setBounds({ ...bounds, width: bounds.width + deltaWidth });
+    }
+  });
 
   ipcMain.handle('download:request', async (event, itemId: string, serverUrl: string, token: string) => {
     const win = BrowserWindow.getFocusedWindow();

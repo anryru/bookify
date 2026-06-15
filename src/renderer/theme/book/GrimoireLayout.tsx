@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTheme } from '../ThemeContext';
 import { BookFrame } from './BookFrame';
@@ -28,6 +28,12 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
   const theme = useTheme();
   const c = theme.colors;
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
+
+  const toggleSidebar = useCallback(() => {
+    const next = !rightSidebarOpen;
+    setRightSidebarOpen(next);
+    window.electron?.resize(next ? 400 : -400);
+  }, [rightSidebarOpen]);
 
   return (
     <div style={{
@@ -167,7 +173,7 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
           {playerBar}
         </div>
         <RightSidebar isOpen={rightSidebarOpen} />
-        <SidebarTab isOpen={rightSidebarOpen} onClick={() => setRightSidebarOpen(!rightSidebarOpen)} />
+        <SidebarTab isOpen={rightSidebarOpen} onClick={toggleSidebar} />
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlayer } from '../../context/PlayerContext';
 import { useTranslation } from 'react-i18next';
@@ -20,28 +19,19 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ width: 0, opacity: 0 }}
-          animate={{ width: 400, opacity: 1 }}
-          exit={{ width: 0, opacity: 0 }}
-          transition={{ duration: 0.2, ease: 'easeInOut' }}
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 400,
-            backgroundColor: isGrimoire ? theme.colors.bg : theme.colors.bgSurface,
-            borderLeft: `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}`,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            fontFamily: theme.fonts.family,
-            zIndex: 50,
-          }}
-        >
+    <div
+      style={{
+        flexShrink: 0,
+        width: isOpen ? 400 : 0,
+        backgroundColor: isGrimoire ? theme.colors.bg : theme.colors.bgSurface,
+        borderLeft: isOpen ? `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}` : 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        fontFamily: theme.fonts.family,
+        transition: 'width 0.2s ease-in-out',
+      }}
+    >
           {/* Tab bar */}
           <div style={{
             display: 'flex',
@@ -91,8 +81,6 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
             {activeTab === 'chapters' && <ChaptersPanel />}
             {activeTab === 'lyrics' && <LyricsPanel />}
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </div>
   );
 }

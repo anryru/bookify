@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useState, useCallback } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { LeftSidebar } from './LeftSidebar';
 import { RightSidebar } from './RightSidebar';
@@ -19,6 +19,12 @@ const CLOSE = '✕';
 export default function AppLayout({ activeView, onNavigate, children, playerBar, hasPlayer }: AppLayoutProps) {
   const theme = useTheme();
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
+
+  const toggleSidebar = useCallback(() => {
+    const next = !rightSidebarOpen;
+    setRightSidebarOpen(next);
+    window.electron?.resize(next ? 400 : -400);
+  }, [rightSidebarOpen]);
 
   return (
     <div style={{
@@ -67,7 +73,7 @@ export default function AppLayout({ activeView, onNavigate, children, playerBar,
           </div>
         </main>
         <RightSidebar isOpen={rightSidebarOpen} />
-        <SidebarTab isOpen={rightSidebarOpen} onClick={() => setRightSidebarOpen(!rightSidebarOpen)} />
+        <SidebarTab isOpen={rightSidebarOpen} onClick={toggleSidebar} />
       </div>
 
       {playerBar}

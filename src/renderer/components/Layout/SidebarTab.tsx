@@ -11,6 +11,8 @@ export function SidebarTab({ isOpen, onClick }: SidebarTabProps) {
   const { t } = useTranslation();
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
+  if (isOpen) return null;
+
   return (
     <div
       onClick={onClick}
@@ -26,12 +28,11 @@ export function SidebarTab({ isOpen, onClick }: SidebarTabProps) {
         alignItems: 'center',
         justifyContent: 'center',
         cursor: 'pointer',
-        backgroundColor: isOpen ? theme.colors.bgSurface : theme.colors.bg,
+        backgroundColor: theme.colors.bg,
         border: `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}`,
         borderRight: 'none',
         borderRadius: isGrimoire ? `${theme.radius.lg}px 0 0 ${theme.radius.lg}px` : `${theme.radius.md}px 0 0 ${theme.radius.md}px`,
         zIndex: 100,
-        transition: 'background-color 0.15s',
       }}
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={theme.colors.textMuted} strokeWidth="1.5">

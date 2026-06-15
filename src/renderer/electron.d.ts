@@ -47,6 +47,7 @@ declare global {
       minimize: () => Promise<void>;
       maximize: () => Promise<void>;
       close: () => Promise<void>;
+      resize: (deltaWidth: number) => Promise<void>;
     };
   }
 }

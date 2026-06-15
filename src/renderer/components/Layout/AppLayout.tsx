@@ -1,6 +1,8 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { LeftSidebar } from './LeftSidebar';
+import { RightSidebar } from './RightSidebar';
+import { SidebarTab } from './SidebarTab';
 
 interface AppLayoutProps {
   activeView: string;
@@ -16,6 +18,7 @@ const CLOSE = '✕';
 
 export default function AppLayout({ activeView, onNavigate, children, playerBar, hasPlayer }: AppLayoutProps) {
   const theme = useTheme();
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
 
   return (
     <div style={{
@@ -63,6 +66,8 @@ export default function AppLayout({ activeView, onNavigate, children, playerBar,
             {children}
           </div>
         </main>
+        <RightSidebar isOpen={rightSidebarOpen} />
+        <SidebarTab isOpen={rightSidebarOpen} onClick={() => setRightSidebarOpen(!rightSidebarOpen)} />
       </div>
 
       {playerBar}

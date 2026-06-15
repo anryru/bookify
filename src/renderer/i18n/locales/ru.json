@@ -56,7 +56,10 @@
     "authors": "Авторы",
     "narrators": "Чтецы",
     "stats": "Статистика",
-    "settings": "Настройки"
+    "settings": "Настройки",
+    "chapters": "Главы",
+    "noChapters": "Нет глав для этой книги",
+    "noLyrics": "Текст недоступен"
   },
   "search": {
     "placeholder": "Поиск книг, авторов, серий...",

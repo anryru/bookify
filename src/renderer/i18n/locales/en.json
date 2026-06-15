@@ -56,7 +56,10 @@
     "authors": "Authors",
     "narrators": "Narrators",
     "stats": "Stats",
-    "settings": "Settings"
+    "settings": "Settings",
+    "chapters": "Chapters",
+    "noChapters": "No chapters for this book",
+    "noLyrics": "No lyrics available"
   },
   "search": {
     "placeholder": "Search books, authors, series...",

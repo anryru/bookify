@@ -1,8 +1,10 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTheme } from '../ThemeContext';
 import { BookFrame } from './BookFrame';
 import { RibbonNav } from './RibbonNav';
+import { RightSidebar } from '../../components/Layout/RightSidebar';
+import { SidebarTab } from '../../components/Layout/SidebarTab';
 
 interface GrimoireLayoutProps {
   activeView: string;
@@ -25,6 +27,7 @@ const pageVariants = {
 export function GrimoireLayout({ activeView, onNavigate, children, playerBar, hasPlayer }: GrimoireLayoutProps) {
   const theme = useTheme();
   const c = theme.colors;
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
 
   return (
     <div style={{
@@ -163,6 +166,8 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
           {/* Player footer */}
           {playerBar}
         </div>
+        <RightSidebar isOpen={rightSidebarOpen} />
+        <SidebarTab isOpen={rightSidebarOpen} onClick={() => setRightSidebarOpen(!rightSidebarOpen)} />
       </div>
     </div>
   );

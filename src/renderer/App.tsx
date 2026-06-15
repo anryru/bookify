@@ -223,15 +223,15 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <PlayerProvider>
-        <LibraryProvider>
-          <StatsProvider>
-            <SettingsProvider>
+      <SettingsProvider>
+        <PlayerProvider>
+          <LibraryProvider>
+            <StatsProvider>
               <AppContent />
-            </SettingsProvider>
-          </StatsProvider>
-        </LibraryProvider>
-      </PlayerProvider>
+            </StatsProvider>
+          </LibraryProvider>
+        </PlayerProvider>
+      </SettingsProvider>
     </AuthProvider>
   );
 }

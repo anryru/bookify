@@ -306,7 +306,12 @@ export function SettingsPage() {
           </div>
           <div style={PATH_ROW_STYLE}>
             <div style={PATH_VALUE_STYLE}>{settings.bookLyricsPath || '—'}</div>
-            <button style={BUTTON_STYLE} onClick={() => {}}>{t('settings.browse')}</button>
+            <button style={BUTTON_STYLE} onClick={async () => {
+              const result = await window.api.lyrics.browse();
+              if (result) {
+                updateSettings({ bookLyricsPath: result });
+              }
+            }}>{t('settings.browse')}</button>
           </div>
         </div>
       </div>

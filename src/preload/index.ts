@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   },
   lyrics: {
     read: (filePath: string) => ipcRenderer.invoke('lyrics:read', filePath),
+    browse: () => ipcRenderer.invoke('lyrics:browse'),
   },
 });
 

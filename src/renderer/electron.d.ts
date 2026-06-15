@@ -40,6 +40,7 @@ declare global {
       };
       lyrics: {
         read: (filePath: string) => Promise<{ success: boolean; data?: string; error?: string }>;
+        browse: () => Promise<string | null>;
       };
     };
     electron: {

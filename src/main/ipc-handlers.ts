@@ -102,4 +102,12 @@ export function registerIpcHandlers(): void {
       return { success: false, error: String(error) };
     }
   });
+
+  ipcMain.handle('lyrics:browse', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return result.filePaths[0];
+  });
 }

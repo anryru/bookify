@@ -18,6 +18,7 @@ export function ChaptersPanel() {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
+  const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   const chapters = currentBook?.media.chapters ?? [];
 
@@ -70,7 +71,9 @@ export function ChaptersPanel() {
               padding: '10px 16px',
               cursor: 'pointer',
               borderBottom: `1px solid ${theme.colors.border}`,
-              backgroundColor: isActive ? `${theme.colors.accent}15` : 'transparent',
+              backgroundColor: isActive
+                ? (isGrimoire ? `${theme.colors.accent}25` : `${theme.colors.accent}15`)
+                : 'transparent',
               transition: 'background-color 0.15s',
               position: 'relative',
             }}

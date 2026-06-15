@@ -9,6 +9,7 @@ interface SidebarTabProps {
 export function SidebarTab({ isOpen, onClick }: SidebarTabProps) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   return (
     <div
@@ -26,9 +27,9 @@ export function SidebarTab({ isOpen, onClick }: SidebarTabProps) {
         justifyContent: 'center',
         cursor: 'pointer',
         backgroundColor: isOpen ? theme.colors.bgSurface : theme.colors.bg,
-        border: `1px solid ${theme.colors.border}`,
+        border: `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}`,
         borderRight: 'none',
-        borderRadius: `${theme.radius.md}px 0 0 ${theme.radius.md}px`,
+        borderRadius: isGrimoire ? `${theme.radius.lg}px 0 0 ${theme.radius.lg}px` : `${theme.radius.md}px 0 0 ${theme.radius.md}px`,
         zIndex: 100,
         transition: 'background-color 0.15s',
       }}

@@ -10,6 +10,7 @@ export function LyricsPanel() {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
+  const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   const lines = lyrics?.lines ?? [];
   const currentIndex = getCurrentLyricIndex(lines, currentTime);
@@ -43,7 +44,7 @@ export function LyricsPanel() {
   }
 
   return (
-    <div ref={listRef} style={{ overflowY: 'auto', flex: 1, padding: '16px 0' }}>
+    <div ref={listRef} style={{ overflowY: 'auto', flex: 1, padding: '16px 0', fontFamily: isGrimoire ? theme.fonts.family : undefined }}>
       {lines.map((line, i) => {
         const isActive = i === currentIndex;
         const isPast = i < currentIndex;

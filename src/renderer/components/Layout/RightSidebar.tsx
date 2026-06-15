@@ -17,6 +17,7 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
   const [activeTab, setActiveTab] = useState<'chapters' | 'lyrics'>('chapters');
 
   const hasLyrics = lyrics !== null && lyrics.lines.length > 0;
+  const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   return (
     <AnimatePresence>
@@ -28,8 +29,8 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
           transition={{ duration: 0.2, ease: 'easeInOut' }}
           style={{
             flexShrink: 0,
-            backgroundColor: theme.colors.bgSurface,
-            borderLeft: `1px solid ${theme.colors.border}`,
+            backgroundColor: isGrimoire ? theme.colors.bg : theme.colors.bgSurface,
+            borderLeft: `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}`,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',

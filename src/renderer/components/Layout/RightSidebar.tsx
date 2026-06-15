@@ -24,17 +24,22 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
       {isOpen && (
         <motion.div
           initial={{ width: 0, opacity: 0 }}
-          animate={{ width: 500, opacity: 1 }}
+          animate={{ width: 400, opacity: 1 }}
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.2, ease: 'easeInOut' }}
           style={{
-            flexShrink: 0,
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 400,
             backgroundColor: isGrimoire ? theme.colors.bg : theme.colors.bgSurface,
             borderLeft: `1px solid ${isGrimoire ? theme.colors.accent : theme.colors.border}`,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
             fontFamily: theme.fonts.family,
+            zIndex: 50,
           }}
         >
           {/* Tab bar */}

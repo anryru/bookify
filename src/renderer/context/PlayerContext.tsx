@@ -13,6 +13,8 @@ import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 import { debug } from '../utils/debug';
+import { loadLyrics, type LyricsData } from '../services/lyricsLoader';
+import { useSettings } from './SettingsContext';
 
 export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
@@ -30,6 +32,7 @@ interface PlayerState {
   sessionId: string | null;
   queueActive: boolean;
   queueBookIds: string[];
+  lyrics: LyricsData | null;
 }
 
 interface PlayerContextType extends PlayerState {
@@ -46,6 +49,7 @@ interface PlayerContextType extends PlayerState {
   setVolume: (volume: number) => void;
   toggleProgressMode: () => void;
   bookmark: (onCreated?: () => void) => Promise<void>;
+  loadLyrics: (bookId: string) => Promise<void>;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -72,6 +76,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [queueActive, setQueueActive] = useState(false);
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
+  const [lyrics, setLyrics] = useState<LyricsData | null>(null);
+  const { settings } = useSettings();
 
   const engineRef = useRef<AudioEngine>(new AudioEngine());
   const trackerRef = useRef<ProgressTracker | null>(null);
@@ -225,6 +231,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [findChapter]);
 
+  const loadLyricsCallback = useCallback(async (bookId: string) => {
+    if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
+      setLyrics(null);
+      return;
+    }
+    const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
+    const data = await loadLyrics(lyricsPath);
+    setLyrics(data);
+  }, [settings.bookLyricsEnabled, settings.bookLyricsPath]);
+
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
       const c = clientRef.current;
@@ -316,6 +332,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // Store chapters for chapter calculation
       chaptersRef.current = fullBook.media.chapters ?? [];
+
+      // Load lyrics for this book
+      loadLyricsCallback(book.id);
 
       // Load audio
       const engine = engineRef.current;
@@ -431,7 +450,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Start progress tracking
       tracker.startTracking(playResponse.id);
     },
-    [playbackRate, volume, currentBook, sessionId]
+    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback]
   );
 
   const updateQueueState = useCallback((books: LibraryItem[]) => {
@@ -446,6 +465,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     queueActiveRef.current = false;
     setQueueActive(false);
     setQueueBookIds([]);
+    setLyrics(null);
   }, []);
 
   const playQueueNext = useCallback(async () => {
@@ -679,6 +699,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     sessionId,
     queueActive,
     queueBookIds,
+    lyrics,
     playBook,
     playQueue,
     togglePlay,
@@ -692,6 +713,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setVolume,
     toggleProgressMode,
     bookmark,
+    loadLyrics: loadLyricsCallback,
   };
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

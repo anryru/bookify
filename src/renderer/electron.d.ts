@@ -38,6 +38,9 @@ declare global {
       download: {
         requestDownload: (itemId: string, serverUrl: string, token: string) => Promise<{ success: boolean; path?: string; error?: string }>;
       };
+      lyrics: {
+        read: (filePath: string) => Promise<{ success: boolean; data?: string; error?: string }>;
+      };
     };
     electron: {
       minimize: () => Promise<void>;

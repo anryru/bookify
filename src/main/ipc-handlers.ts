@@ -93,4 +93,13 @@ export function registerIpcHandlers(): void {
 
     return { success: true, filePath };
   });
+
+  ipcMain.handle('lyrics:read', async (_event, filePath: string) => {
+    try {
+      const data = await fs.readFile(filePath, 'utf-8');
+      return { success: true, data };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  });
 }

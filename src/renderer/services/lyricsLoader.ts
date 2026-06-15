@@ -1,0 +1,41 @@
+export interface LyricsLine {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface LyricsData {
+  title: string;
+  language: string;
+  lines: LyricsLine[];
+}
+
+export async function loadLyrics(lyricsPath: string): Promise<LyricsData | null> {
+  if (!lyricsPath) return null;
+
+  try {
+    const result = await window.api.lyrics.read(lyricsPath);
+    if (result.success && result.data) {
+      const parsed = JSON.parse(result.data);
+      if (parsed.lines && Array.isArray(parsed.lines)) {
+        return {
+          title: parsed.title || '',
+          language: parsed.language || 'en',
+          lines: parsed.lines,
+        };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getCurrentLyricIndex(lines: LyricsLine[], currentTime: number): number {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (currentTime >= lines[i].start) {
+      return i;
+    }
+  }
+  return -1;
+}

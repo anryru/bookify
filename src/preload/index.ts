@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('api', {
     requestDownload: (itemId: string, serverUrl: string, token: string) =>
       ipcRenderer.invoke('download:request', itemId, serverUrl, token),
   },
+  lyrics: {
+    read: (filePath: string) => ipcRenderer.invoke('lyrics:read', filePath),
+  },
 });
 
 contextBridge.exposeInMainWorld('electron', {

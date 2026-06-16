@@ -79,6 +79,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
   const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
+  const lyricsBookIdRef = useRef<string | null>(null); // which book the current lyrics belong to
   const { settings } = useSettings();
 
   const engineRef = useRef<AudioEngine>(new AudioEngine());
@@ -241,8 +242,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       console.log('[lyrics] keeping custom lyrics for', bookId);
       return;
     }
-    // Different book — clear custom lyrics flag and load from disk
+    // If lyrics are from a drop (no bookId) and this is the first play — keep them
+    if (lyricsBookIdRef.current === null && customLyricsRef.current === null) {
+      console.log('[lyrics] keeping dropped lyrics (no book yet)');
+      return;
+    }
+    // Different book — clear and reload
     customLyricsRef.current = null;
+    lyricsBookIdRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
       setLyrics(null);
       return;
@@ -258,6 +265,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (customLyricsRef.current !== book.id) {
         customLyricsRef.current = null;
       }
+      // Track which book is playing for lyrics
+      lyricsBookIdRef.current = book.id;
       const c = clientRef.current;
       if (!c) {
         throw new Error('Not authenticated');
@@ -731,7 +740,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     loadLyrics: loadLyricsCallback,
     setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
       setLyrics(data);
-      const id = bookId ?? currentBookRef.current?.id;
+      const id = bookId ?? currentBookRef.current?.id ?? null;
+      lyricsBookIdRef.current = data ? id : null;
       if (data && id) {
         customLyricsRef.current = id;
         console.log('[lyrics] custom lyrics set for', id);

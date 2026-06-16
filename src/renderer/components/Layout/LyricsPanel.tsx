@@ -37,6 +37,7 @@ export function LyricsPanel() {
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current++;
+    console.log('[lyrics] dragEnter', 'types:', e.dataTransfer?.types, 'counter:', dragCounter.current);
     if (e.dataTransfer.types.includes('Files')) {
       setIsDragging(true);
     }
@@ -46,6 +47,7 @@ export function LyricsPanel() {
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current--;
+    console.log('[lyrics] dragLeave', 'counter:', dragCounter.current);
     if (dragCounter.current === 0) {
       setIsDragging(false);
     }
@@ -64,43 +66,60 @@ export function LyricsPanel() {
     setIsDragging(false);
     setError(null);
 
+    console.log('[lyrics] drop', 'types:', e.dataTransfer?.types, 'files:', e.dataTransfer?.files?.length);
+
     const files = e.dataTransfer.files;
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0) {
+      console.log('[lyrics] drop: no files');
+      return;
+    }
 
     const file = files[0];
+    console.log('[lyrics] drop file:', file.name, 'size:', file.size, 'type:', file.type);
+
     const ext = file.name.split('.').pop()?.toLowerCase();
 
     if (!ext || !['lrc', 'json', 'txt'].includes(ext)) {
+      console.log('[lyrics] unsupported format:', ext);
       setError(t('lyrics.unsupportedFormat'));
       return;
     }
 
     try {
       const text = await file.text();
+      console.log('[lyrics] file content length:', text.length);
+
       let parsed = null;
 
       if (ext === 'lrc') {
         parsed = parseLrc(text);
+        console.log('[lyrics] lrc parsed:', parsed?.lines?.length, 'lines');
       } else if (ext === 'json') {
         const json = JSON.parse(text);
+        console.log('[lyrics] json keys:', Object.keys(json));
         if (json.lines && Array.isArray(json.lines)) {
           parsed = {
             title: json.title || '',
             language: json.language || 'und',
             lines: json.lines,
           };
+          console.log('[lyrics] json parsed:', parsed.lines.length, 'lines');
         }
       } else if (ext === 'txt') {
         parsed = parseTxt(text);
+        console.log('[lyrics] txt parsed:', parsed?.lines?.length, 'lines');
       }
 
       if (!parsed) {
+        console.log('[lyrics] parsed is null');
         setError(t('lyrics.dropEmpty'));
         return;
       }
 
       setCustomLyrics(parsed);
-    } catch {
+      console.log('[lyrics] lyrics set successfully');
+    } catch (err) {
+      console.error('[lyrics] parse error:', err);
       setError(t('lyrics.dropError'));
     }
   };
@@ -121,13 +140,19 @@ export function LyricsPanel() {
 
   if (!lyrics) {
     return (
-      <div style={{
-        padding: 20,
-        color: theme.colors.textMuted,
-        textAlign: 'center',
-        fontSize: theme.fonts.sizeSm,
-        position: 'relative',
-      }}>
+      <div
+        style={{
+          padding: 20,
+          color: theme.colors.textMuted,
+          textAlign: 'center',
+          fontSize: theme.fonts.sizeSm,
+          position: 'relative',
+        }}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
         {t('sidebar.noLyrics')}
         <LyricsDropZone isDragging={isDragging} />
       </div>
@@ -136,13 +161,19 @@ export function LyricsPanel() {
 
   if (lines.length === 0) {
     return (
-      <div style={{
-        padding: 20,
-        color: theme.colors.textMuted,
-        textAlign: 'center',
-        fontSize: theme.fonts.sizeSm,
-        position: 'relative',
-      }}>
+      <div
+        style={{
+          padding: 20,
+          color: theme.colors.textMuted,
+          textAlign: 'center',
+          fontSize: theme.fonts.sizeSm,
+          position: 'relative',
+        }}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
         {t('sidebar.noLyrics')}
         <LyricsDropZone isDragging={isDragging} />
       </div>

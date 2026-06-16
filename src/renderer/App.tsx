@@ -222,14 +222,19 @@ function AppContent() {
 
 function GlobalDragDropGuard() {
   useEffect(() => {
-    const preventDefault = (e: DragEvent) => {
+    const onDragOver = (e: DragEvent) => {
+      console.log('[drag] document dragover', e.dataTransfer?.types);
       e.preventDefault();
     };
-    document.addEventListener('dragover', preventDefault);
-    document.addEventListener('drop', preventDefault);
+    const onDrop = (e: DragEvent) => {
+      console.log('[drag] document drop', e.dataTransfer?.types, e.dataTransfer?.files?.length);
+      e.preventDefault();
+    };
+    document.addEventListener('dragover', onDragOver);
+    document.addEventListener('drop', onDrop);
     return () => {
-      document.removeEventListener('dragover', preventDefault);
-      document.removeEventListener('drop', preventDefault);
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('drop', onDrop);
     };
   }, []);
   return null;

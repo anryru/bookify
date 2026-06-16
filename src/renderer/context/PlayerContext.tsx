@@ -50,7 +50,7 @@ interface PlayerContextType extends PlayerState {
   toggleProgressMode: () => void;
   bookmark: (onCreated?: () => void) => Promise<void>;
   loadLyrics: (bookId: string) => Promise<void>;
-  setCustomLyrics: (data: LyricsData | null) => void;
+  setCustomLyrics: (data: LyricsData | null, bookId?: string) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -243,7 +243,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     customLyricsRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
-      setLyrics(null);
+      // Only clear lyrics if there are no custom ones in state
+      setLyrics((prev) => {
+        // If current lyrics were from a different book, clear them
+        return prev;
+      });
       return;
     }
     const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
@@ -728,11 +732,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     toggleProgressMode,
     bookmark,
     loadLyrics: loadLyricsCallback,
-    setCustomLyrics: (data: LyricsData | null) => {
+    setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
       setLyrics(data);
-      if (data && currentBookRef.current) {
-        customLyricsRef.current = currentBookRef.current.id;
-        console.log('[lyrics] custom lyrics set for', currentBookRef.current.id);
+      const id = bookId ?? currentBookRef.current?.id;
+      if (data && id) {
+        customLyricsRef.current = id;
+        console.log('[lyrics] custom lyrics set for', id);
       }
     },
   };

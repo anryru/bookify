@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlayer } from '../../context/PlayerContext';
 import { useTranslation } from 'react-i18next';
-import { getCurrentLyricIndex } from '../../services/lyricsLoader';
+import { getCurrentLyricIndex, saveLyrics } from '../../services/lyricsLoader';
 import { parseLrc } from '../../utils/lrcParser';
 import { parseTxt } from '../../utils/txtParser';
 import { LyricsDropZone } from './LyricsDropZone';
+import { useSettings } from '../../context/SettingsContext';
 
 export function LyricsPanel() {
   const theme = useTheme();
-  const { lyrics, currentTime, seek, setCustomLyrics } = usePlayer();
+  const { lyrics, currentTime, seek, setCustomLyrics, currentBook } = usePlayer();
+  const { settings } = useSettings();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
@@ -93,6 +95,15 @@ export function LyricsPanel() {
 
           setCustomLyrics(parsed);
           console.log('[lyrics] lyrics set successfully');
+
+          // Save to bookLyricsPath
+          if (currentBook && settings.bookLyricsPath) {
+            const savePath = `${settings.bookLyricsPath}/${currentBook.id}.json`;
+            console.log('[lyrics] saving to', savePath);
+            saveLyrics(savePath, parsed).then((ok) => {
+              console.log('[lyrics] save result:', ok);
+            });
+          }
         } catch (err) {
           console.error('[lyrics] parse error:', err);
           setError(t('lyrics.dropError'));
@@ -102,7 +113,7 @@ export function LyricsPanel() {
 
     window.addEventListener('file-drop', handleFileDrop);
     return () => window.removeEventListener('file-drop', handleFileDrop);
-  }, [setCustomLyrics, t]);
+  }, [setCustomLyrics, t, currentBook, settings.bookLyricsPath]);
 
   const handleDragEnter = (e: DragEvent) => {
     e.preventDefault();
@@ -189,6 +200,15 @@ export function LyricsPanel() {
 
       setCustomLyrics(parsed);
       console.log('[lyrics] lyrics set successfully');
+
+      // Save to bookLyricsPath
+      if (currentBook && settings.bookLyricsPath) {
+        const savePath = `${settings.bookLyricsPath}/${currentBook.id}.json`;
+        console.log('[lyrics] saving to', savePath);
+        saveLyrics(savePath, parsed).then((ok) => {
+          console.log('[lyrics] save result:', ok);
+        });
+      }
     } catch (err) {
       console.error('[lyrics] parse error:', err);
       setError(t('lyrics.dropError'));

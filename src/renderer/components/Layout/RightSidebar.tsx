@@ -6,9 +6,10 @@ import { LyricsPanel } from './LyricsPanel';
 
 interface RightSidebarProps {
   isOpen: boolean;
+  onClose?: () => void;
 }
 
-export function RightSidebar({ isOpen }: RightSidebarProps) {
+export function RightSidebar({ isOpen, onClose }: RightSidebarProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'chapters' | 'lyrics'>('chapters');
@@ -31,6 +32,7 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
           {/* Tab bar */}
           <div style={{
             display: 'flex',
+            alignItems: 'center',
             borderBottom: `1px solid ${theme.colors.border}`,
             flexShrink: 0,
           }}>
@@ -68,6 +70,28 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
             >
               {t('player.lyrics')}
             </button>
+            {isOpen && onClose && (
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '12px 12px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: theme.colors.textMuted,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'color 0.15s',
+                }}
+                title={t('common.close')}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <line x1="4" y1="4" x2="12" y2="12" />
+                  <line x1="12" y1="4" x2="4" y2="12" />
+                </svg>
+              </button>
+            )}
           </div>
 
           {/* Panel content */}

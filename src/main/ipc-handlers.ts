@@ -110,6 +110,19 @@ export function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle('lyrics:write', async (_event, filePath: string, content: string) => {
+    try {
+      const dir = path.dirname(filePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      await fs.writeFile(filePath, content, 'utf-8');
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  });
+
   ipcMain.handle('lyrics:browse', async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openDirectory'],

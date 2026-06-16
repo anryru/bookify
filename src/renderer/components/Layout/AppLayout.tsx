@@ -72,7 +72,7 @@ export default function AppLayout({ activeView, onNavigate, children, playerBar,
             {children}
           </div>
         </main>
-        <RightSidebar isOpen={rightSidebarOpen} />
+        <RightSidebar isOpen={rightSidebarOpen} onClose={toggleSidebar} />
         <SidebarTab isOpen={rightSidebarOpen} onClick={toggleSidebar} />
       </div>
 

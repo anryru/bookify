@@ -78,6 +78,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queueActive, setQueueActive] = useState(false);
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
+  const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
   const { settings } = useSettings();
 
   const engineRef = useRef<AudioEngine>(new AudioEngine());
@@ -96,11 +97,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const queueRef = useRef<LibraryItem[]>([]);
   const queueIndexRef = useRef(-1);
   const queueActiveRef = useRef(false); // true when a queue session is active
+  const currentBookRef = useRef<LibraryItem | null>(null);
 
   // Keep refs in sync with state
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
   useEffect(() => { volumeRef.current = volume; }, [volume]);
   useEffect(() => { clientRef.current = client; }, [client]);
+  useEffect(() => { currentBookRef.current = currentBook; }, [currentBook]);
 
   // Helper to compute absolute book time from engine-local time
   const getBookTime = useCallback((localTime: number): number => {
@@ -233,6 +236,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [findChapter]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
+    // If user has custom lyrics for this book, don't overwrite them
+    if (customLyricsRef.current === bookId) {
+      console.log('[lyrics] keeping custom lyrics for', bookId);
+      return;
+    }
+    customLyricsRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
       setLyrics(null);
       return;
@@ -244,6 +253,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
+      // Clear custom lyrics when switching books
+      if (customLyricsRef.current !== book.id) {
+        customLyricsRef.current = null;
+      }
       const c = clientRef.current;
       if (!c) {
         throw new Error('Not authenticated');
@@ -715,7 +728,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     toggleProgressMode,
     bookmark,
     loadLyrics: loadLyricsCallback,
-    setCustomLyrics: setLyrics,
+    setCustomLyrics: (data: LyricsData | null) => {
+      setLyrics(data);
+      if (data && currentBookRef.current) {
+        customLyricsRef.current = currentBookRef.current.id;
+        console.log('[lyrics] custom lyrics set for', currentBookRef.current.id);
+      }
+    },
   };
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

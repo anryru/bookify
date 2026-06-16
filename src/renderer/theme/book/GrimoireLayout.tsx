@@ -172,7 +172,7 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
           {/* Player footer */}
           {playerBar}
         </div>
-        <RightSidebar isOpen={rightSidebarOpen} />
+        <RightSidebar isOpen={rightSidebarOpen} onClose={toggleSidebar} />
         <SidebarTab isOpen={rightSidebarOpen} onClick={toggleSidebar} />
       </div>
     </div>

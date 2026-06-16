@@ -31,6 +31,16 @@ export async function loadLyrics(lyricsPath: string): Promise<LyricsData | null>
   }
 }
 
+export async function saveLyrics(lyricsPath: string, data: LyricsData): Promise<boolean> {
+  try {
+    const content = JSON.stringify({ title: data.title, language: data.language, lines: data.lines }, null, 2);
+    const result = await window.api.lyrics.write(lyricsPath, content);
+    return result.success;
+  } catch {
+    return false;
+  }
+}
+
 export function getCurrentLyricIndex(lines: LyricsLine[], currentTime: number): number {
   for (let i = lines.length - 1; i >= 0; i--) {
     if (currentTime >= lines[i].start) {

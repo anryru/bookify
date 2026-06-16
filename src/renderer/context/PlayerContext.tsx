@@ -50,6 +50,7 @@ interface PlayerContextType extends PlayerState {
   toggleProgressMode: () => void;
   bookmark: (onCreated?: () => void) => Promise<void>;
   loadLyrics: (bookId: string) => Promise<void>;
+  setCustomLyrics: (data: LyricsData | null) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -714,6 +715,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     toggleProgressMode,
     bookmark,
     loadLyrics: loadLyricsCallback,
+    setCustomLyrics: setLyrics,
   };
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

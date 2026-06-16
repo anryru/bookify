@@ -236,5 +236,11 @@
     "month10": "Nov",
     "month11": "Dec"
   },
+  "lyrics": {
+    "dropZone": "Drop lyrics file here",
+    "dropError": "Could not parse lyrics file",
+    "dropEmpty": "No lyrics found in file",
+    "unsupportedFormat": "Unsupported file format"
+  },
   "booksCount": "{{count}} books"
 }

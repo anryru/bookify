@@ -1,16 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlayer } from '../../context/PlayerContext';
 import { useTranslation } from 'react-i18next';
 import { getCurrentLyricIndex } from '../../services/lyricsLoader';
+import { parseLrc } from '../../utils/lrcParser';
+import { parseTxt } from '../../utils/txtParser';
+import { LyricsDropZone } from './LyricsDropZone';
 
 export function LyricsPanel() {
   const theme = useTheme();
-  const { lyrics, currentTime, seek } = usePlayer();
+  const { lyrics, currentTime, seek, setCustomLyrics } = usePlayer();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
+  const [isDragging, setIsDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dragCounter = useRef(0);
 
   const lines = lyrics?.lines ?? [];
   const currentIndex = getCurrentLyricIndex(lines, currentTime);
@@ -27,24 +33,131 @@ export function LyricsPanel() {
     }
   }, [currentIndex]);
 
+  const handleDragEnter = (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current++;
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDragging(true);
+    }
+  };
+
+  const handleDragLeave = (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current--;
+    if (dragCounter.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDragOver = (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDrop = async (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current = 0;
+    setIsDragging(false);
+    setError(null);
+
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    const ext = file.name.split('.').pop()?.toLowerCase();
+
+    if (!ext || !['lrc', 'json', 'txt'].includes(ext)) {
+      setError(t('lyrics.unsupportedFormat'));
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      let parsed = null;
+
+      if (ext === 'lrc') {
+        parsed = parseLrc(text);
+      } else if (ext === 'json') {
+        const json = JSON.parse(text);
+        if (json.lines && Array.isArray(json.lines)) {
+          parsed = {
+            title: json.title || '',
+            language: json.language || 'und',
+            lines: json.lines,
+          };
+        }
+      } else if (ext === 'txt') {
+        parsed = parseTxt(text);
+      }
+
+      if (!parsed) {
+        setError(t('lyrics.dropEmpty'));
+        return;
+      }
+
+      setCustomLyrics(parsed);
+    } catch {
+      setError(t('lyrics.dropError'));
+    }
+  };
+
+  if (error) {
+    return (
+      <div style={{
+        padding: 20,
+        color: theme.colors.danger,
+        textAlign: 'center',
+        fontSize: theme.fonts.sizeSm,
+        position: 'relative',
+      }}>
+        {error}
+      </div>
+    );
+  }
+
   if (!lyrics) {
     return (
-      <div style={{ padding: 20, color: theme.colors.textMuted, textAlign: 'center', fontSize: theme.fonts.sizeSm }}>
+      <div style={{
+        padding: 20,
+        color: theme.colors.textMuted,
+        textAlign: 'center',
+        fontSize: theme.fonts.sizeSm,
+        position: 'relative',
+      }}>
         {t('sidebar.noLyrics')}
+        <LyricsDropZone isDragging={isDragging} />
       </div>
     );
   }
 
   if (lines.length === 0) {
     return (
-      <div style={{ padding: 20, color: theme.colors.textMuted, textAlign: 'center', fontSize: theme.fonts.sizeSm }}>
+      <div style={{
+        padding: 20,
+        color: theme.colors.textMuted,
+        textAlign: 'center',
+        fontSize: theme.fonts.sizeSm,
+        position: 'relative',
+      }}>
         {t('sidebar.noLyrics')}
+        <LyricsDropZone isDragging={isDragging} />
       </div>
     );
   }
 
   return (
-    <div ref={listRef} style={{ overflowY: 'auto', flex: 1, padding: '16px 0', fontFamily: isGrimoire ? theme.fonts.family : undefined }}>
+    <div
+      ref={listRef}
+      style={{ overflowY: 'auto', flex: 1, padding: '16px 0', fontFamily: isGrimoire ? theme.fonts.family : undefined, position: 'relative' }}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
       {lines.map((line, i) => {
         const isActive = i === currentIndex;
         const isPast = i < currentIndex;
@@ -73,6 +186,7 @@ export function LyricsPanel() {
           </div>
         );
       })}
+      <LyricsDropZone isDragging={isDragging} />
     </div>
   );
 }

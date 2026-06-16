@@ -101,9 +101,9 @@ export function registerIpcHandlers(): void {
     return { success: true, filePath };
   });
 
-  ipcMain.handle('lyrics:read', async (_event, filePath: string) => {
+  ipcMain.handle('lyrics:read', (_event, filePath: string) => {
     try {
-      const data = await fs.readFile(filePath, 'utf-8');
+      const data = fs.readFileSync(filePath, 'utf-8');
       return { success: true, data };
     } catch (error) {
       return { success: false, error: String(error) };
@@ -117,7 +117,6 @@ export function registerIpcHandlers(): void {
       }
       const filePath = path.join(dir, filename);
       fs.writeFileSync(filePath, content, 'utf-8');
-      console.log('[lyrics:write] saved to', filePath);
       return { success: true };
     } catch (error) {
       console.error('[lyrics:write] error:', error);

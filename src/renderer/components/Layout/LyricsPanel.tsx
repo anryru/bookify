@@ -40,23 +40,16 @@ export function LyricsPanel() {
     const handleFileDrop = (e: Event) => {
       const customEvent = e as CustomEvent<{ dataTransfer: DataTransfer }>;
       const dataTransfer = customEvent.detail?.dataTransfer;
-      console.log('[lyrics] custom file-drop received, types:', dataTransfer?.types, 'files:', dataTransfer?.files?.length);
 
       if (!dataTransfer) return;
 
       const files = dataTransfer.files;
-      if (!files || files.length === 0) {
-        console.log('[lyrics] custom file-drop: no files');
-        return;
-      }
+      if (!files || files.length === 0) return;
 
       const file = files[0];
-      console.log('[lyrics] custom file-drop file:', file.name, 'size:', file.size, 'type:', file.type, 'path:', (file as any).path);
-
       const ext = file.name.split('.').pop()?.toLowerCase();
 
       if (!ext || !['lrc', 'json', 'txt'].includes(ext)) {
-        console.log('[lyrics] custom file-drop: unsupported format:', ext);
         setError(t('lyrics.unsupportedFormat'));
         return;
       }
@@ -64,52 +57,35 @@ export function LyricsPanel() {
       (async () => {
         try {
           const text = await file.text();
-          console.log('[lyrics] custom file-drop content length:', text.length);
-
           let parsed = null;
 
           if (ext === 'lrc') {
             parsed = parseLrc(text);
-            console.log('[lyrics] lrc parsed:', parsed?.lines?.length, 'lines');
           } else if (ext === 'json') {
             const json = JSON.parse(text);
-            console.log('[lyrics] json keys:', Object.keys(json));
             if (json.lines && Array.isArray(json.lines)) {
               parsed = {
                 title: json.title || '',
                 language: json.language || 'und',
                 lines: json.lines,
               };
-              console.log('[lyrics] json parsed:', parsed.lines.length, 'lines');
             }
           } else if (ext === 'txt') {
             parsed = parseTxt(text);
-            console.log('[lyrics] txt parsed:', parsed?.lines?.length, 'lines');
           }
 
           if (!parsed) {
-            console.log('[lyrics] parsed is null');
             setError(t('lyrics.dropEmpty'));
             return;
           }
 
           setCustomLyrics(parsed);
-          console.log('[lyrics] lyrics set successfully');
 
-          // Save to bookLyricsPath if configured
-          if (settings.bookLyricsPath) {
-            const filename = currentBook
-              ? `${currentBook.id}.json`
-              : `${file.name.replace(/\.[^.]+$/, '')}.json`;
-            console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
-            saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
-              console.log('[lyrics] save result:', ok);
-            });
-          } else {
-            console.log('[lyrics] SKIP save: no bookLyricsPath configured');
+          if (currentBook && settings.bookLyricsPath) {
+            saveLyrics(settings.bookLyricsPath, `${currentBook.id}.json`, parsed);
           }
         } catch (err) {
-          console.error('[lyrics] parse error:', err);
+          console.error('[LyricsPanel] parse error:', err);
           setError(t('lyrics.dropError'));
         }
       })();
@@ -123,7 +99,6 @@ export function LyricsPanel() {
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current++;
-    console.log('[lyrics] dragEnter', 'types:', e.dataTransfer?.types, 'counter:', dragCounter.current);
     if (e.dataTransfer.types.includes('Files')) {
       setIsDragging(true);
     }
@@ -133,7 +108,6 @@ export function LyricsPanel() {
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current--;
-    console.log('[lyrics] dragLeave', 'counter:', dragCounter.current);
     if (dragCounter.current === 0) {
       setIsDragging(false);
     }
@@ -152,73 +126,50 @@ export function LyricsPanel() {
     setIsDragging(false);
     setError(null);
 
-    console.log('[lyrics] native drop', 'types:', e.dataTransfer?.types, 'files:', e.dataTransfer?.files?.length);
-
     const files = e.dataTransfer.files;
-    if (!files || files.length === 0) {
-      console.log('[lyrics] native drop: no files');
-      return;
-    }
+    if (!files || files.length === 0) return;
 
     const file = files[0];
-    console.log('[lyrics] native drop file:', file.name, 'size:', file.size, 'type:', file.type);
-
     const ext = file.name.split('.').pop()?.toLowerCase();
 
     if (!ext || !['lrc', 'json', 'txt'].includes(ext)) {
-      console.log('[lyrics] unsupported format:', ext);
       setError(t('lyrics.unsupportedFormat'));
       return;
     }
 
     try {
       const text = await file.text();
-      console.log('[lyrics] file content length:', text.length);
-
       let parsed = null;
 
       if (ext === 'lrc') {
         parsed = parseLrc(text);
-        console.log('[lyrics] lrc parsed:', parsed?.lines?.length, 'lines');
       } else if (ext === 'json') {
         const json = JSON.parse(text);
-        console.log('[lyrics] json keys:', Object.keys(json));
         if (json.lines && Array.isArray(json.lines)) {
           parsed = {
             title: json.title || '',
             language: json.language || 'und',
             lines: json.lines,
           };
-          console.log('[lyrics] json parsed:', parsed.lines.length, 'lines');
         }
       } else if (ext === 'txt') {
         parsed = parseTxt(text);
-        console.log('[lyrics] txt parsed:', parsed?.lines?.length, 'lines');
       }
 
       if (!parsed) {
-        console.log('[lyrics] parsed is null');
         setError(t('lyrics.dropEmpty'));
         return;
       }
 
       setCustomLyrics(parsed);
-      console.log('[lyrics] lyrics set successfully');
 
-      // Save to bookLyricsPath if configured
-      if (settings.bookLyricsPath) {
-        const filename = currentBook
-          ? `${currentBook.id}.json`
-          : `${file.name.replace(/\.[^.]+$/, '')}.json`;
-        console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
-        saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
-          console.log('[lyrics] save result:', ok);
-        });
-      } else {
-        console.log('[lyrics] SKIP save: no bookLyricsPath configured');
+      // Save to disk only if a book is currently active (has correct bookId)
+      if (currentBook && settings.bookLyricsPath) {
+        const filename = `${currentBook.id}.json`;
+        saveLyrics(settings.bookLyricsPath, filename, parsed);
       }
     } catch (err) {
-      console.error('[lyrics] parse error:', err);
+      console.error('[LyricsPanel] parse error:', err);
       setError(t('lyrics.dropError'));
     }
   };

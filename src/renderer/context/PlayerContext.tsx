@@ -13,7 +13,7 @@ import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 import { debug } from '../utils/debug';
-import { loadLyrics, type LyricsData } from '../services/lyricsLoader';
+import { loadLyrics, saveLyrics, type LyricsData } from '../services/lyricsLoader';
 import { useSettings } from './SettingsContext';
 
 export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
@@ -79,8 +79,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
   const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
-  const lyricsBookIdRef = useRef<string | null>(null); // which book the current lyrics belong to
+  const lyricsBookIdRef = useRef<string | 'dropped' | null>(null); // which book the current lyrics belong to, 'dropped' = drag-drop without book
   const hasDroppedLyricsRef = useRef(false); // true when lyrics were set via drag-and-drop
+  const droppedLyricsDataRef = useRef<LyricsData | null>(null); // lyrics data from drag-drop before book assignment
 
   // Keep lyrics ref in sync
   useEffect(() => {
@@ -88,6 +89,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       hasDroppedLyricsRef.current = true;
     } else if (lyrics === null) {
       hasDroppedLyricsRef.current = false;
+      droppedLyricsDataRef.current = null;
     }
   }, [lyrics]);
   const { settings } = useSettings();
@@ -247,35 +249,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [findChapter]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
-    console.log('[lyrics] loadLyricsCallback for', bookId, 'custom=', customLyricsRef.current, 'bookId=', lyricsBookIdRef.current, 'dropped=', hasDroppedLyricsRef.current, 'enabled=', settings.bookLyricsEnabled);
-    // If user has custom lyrics for this book, don't overwrite them
     if (customLyricsRef.current === bookId) {
-      console.log('[lyrics] keeping custom lyrics for', bookId);
       return;
     }
-    // If lyrics were dropped and this is the first play of the matching book — keep them
-    if (hasDroppedLyricsRef.current && lyricsBookIdRef.current === bookId) {
-      console.log('[lyrics] keeping dropped lyrics for first play');
+    if (hasDroppedLyricsRef.current && lyricsBookIdRef.current === 'dropped') {
+      lyricsBookIdRef.current = bookId;
+      if (settings.bookLyricsPath && droppedLyricsDataRef.current) {
+        saveLyrics(settings.bookLyricsPath, `${bookId}.json`, droppedLyricsDataRef.current);
+        droppedLyricsDataRef.current = null;
+      }
       return;
     }
-    // Different book or no dropped lyrics — clear and reload from disk
     hasDroppedLyricsRef.current = false;
     customLyricsRef.current = null;
     lyricsBookIdRef.current = null;
-    if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
+    if (!settings.bookLyricsPath) {
       setLyrics(null);
       return;
     }
     const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
     const data = await loadLyrics(lyricsPath);
     setLyrics(data);
-  }, [settings.bookLyricsEnabled, settings.bookLyricsPath]);
+    if (data) {
+      lyricsBookIdRef.current = bookId;
+      customLyricsRef.current = bookId;
+    }
+  }, [settings.bookLyricsPath]);
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
-      console.log('[lyrics] playBook for', book.id, 'custom=', customLyricsRef.current, 'bookId=', lyricsBookIdRef.current, 'dropped=', hasDroppedLyricsRef.current);
-      // Track which book is playing for lyrics
-      lyricsBookIdRef.current = book.id;
       // Clear custom lyrics flag when switching books
       if (customLyricsRef.current !== book.id) {
         customLyricsRef.current = null;
@@ -752,15 +754,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     bookmark,
     loadLyrics: loadLyricsCallback,
     setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
+      const id = bookId ?? currentBookRef.current?.id;
       setLyrics(data);
-      const id = bookId ?? currentBookRef.current?.id ?? null;
-      lyricsBookIdRef.current = data ? id : null;
+      lyricsBookIdRef.current = data ? (id ?? 'dropped') : null;
       if (data) {
         hasDroppedLyricsRef.current = true;
         if (id) {
           customLyricsRef.current = id;
+        } else {
+          droppedLyricsDataRef.current = data;
         }
-        console.log('[lyrics] custom lyrics set for', id);
       }
     },
   };

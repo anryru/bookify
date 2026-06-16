@@ -35,7 +35,6 @@ export async function saveLyrics(dir: string, filename: string, data: LyricsData
   try {
     const content = JSON.stringify({ title: data.title, language: data.language, lines: data.lines }, null, 2);
     const result = await window.api.lyrics.write(dir, filename, content);
-    console.log('[saveLyrics] result:', result);
     return result.success;
   } catch (err) {
     console.error('[saveLyrics] error:', err);

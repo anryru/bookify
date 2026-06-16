@@ -116,7 +116,7 @@ export function registerIpcHandlers(): void {
         fs.mkdirSync(dir, { recursive: true });
       }
       const filePath = path.join(dir, filename);
-      await fs.writeFile(filePath, content, 'utf-8');
+      fs.writeFileSync(filePath, content, 'utf-8');
       console.log('[lyrics:write] saved to', filePath);
       return { success: true };
     } catch (error) {

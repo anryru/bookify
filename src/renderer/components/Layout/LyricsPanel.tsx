@@ -97,12 +97,15 @@ export function LyricsPanel() {
           console.log('[lyrics] lyrics set successfully');
 
           // Save to bookLyricsPath
+          console.log('[lyrics] save check: currentBook=', currentBook?.id, 'bookLyricsPath=', settings.bookLyricsPath, 'bookLyricsEnabled=', settings.bookLyricsEnabled);
           if (currentBook && settings.bookLyricsPath) {
             const filename = `${currentBook.id}.json`;
             console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
             saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
               console.log('[lyrics] save result:', ok);
             });
+          } else {
+            console.log('[lyrics] SKIP save: no currentBook or no bookLyricsPath');
           }
         } catch (err) {
           console.error('[lyrics] parse error:', err);

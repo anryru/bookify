@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
@@ -220,8 +220,25 @@ function AppContent() {
   );
 }
 
+function GlobalDragDropGuard() {
+  useEffect(() => {
+    const preventDefault = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    document.addEventListener('dragover', preventDefault);
+    document.addEventListener('drop', preventDefault);
+    return () => {
+      document.removeEventListener('dragover', preventDefault);
+      document.removeEventListener('drop', preventDefault);
+    };
+  }, []);
+  return null;
+}
+
 export default function App() {
   return (
+    <>
+    <GlobalDragDropGuard />
     <AuthProvider>
       <SettingsProvider>
         <PlayerProvider>
@@ -233,5 +250,6 @@ export default function App() {
         </PlayerProvider>
       </SettingsProvider>
     </AuthProvider>
+    </>
   );
 }

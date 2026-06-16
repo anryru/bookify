@@ -237,18 +237,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [findChapter]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
-    console.log('[lyrics] loadLyricsCallback called for', bookId, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current, 'bookLyricsEnabled=', settings.bookLyricsEnabled);
+    console.log('[lyrics] loadLyricsCallback called for', bookId, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current, 'bookLyricsEnabled=', settings.bookLyricsEnabled, 'currentLyrics=', lyrics !== null);
     // If user has custom lyrics for this book, don't overwrite them
     if (customLyricsRef.current === bookId) {
       console.log('[lyrics] keeping custom lyrics for', bookId);
       return;
     }
-    // If lyrics are from a drop (no bookId) and this is the first play — keep them
-    if (lyricsBookIdRef.current === null && customLyricsRef.current === null) {
-      console.log('[lyrics] keeping dropped lyrics (no book yet)');
+    // If lyrics were set via drag-and-drop (customLyricsRef is null but lyrics exist in state)
+    // and this is the first play of the matching book — keep them
+    if (customLyricsRef.current === null && lyrics !== null && lyricsBookIdRef.current === bookId) {
+      console.log('[lyrics] keeping dropped lyrics for first play');
       return;
     }
-    // Different book — clear and reload
+    // Different book or no custom lyrics — clear and reload
     customLyricsRef.current = null;
     lyricsBookIdRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {

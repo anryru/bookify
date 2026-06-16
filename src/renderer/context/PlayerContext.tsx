@@ -80,6 +80,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
   const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
   const lyricsBookIdRef = useRef<string | null>(null); // which book the current lyrics belong to
+  const hasDroppedLyricsRef = useRef(false); // true when lyrics were set via drag-and-drop
+
+  // Keep lyrics ref in sync
+  useEffect(() => {
+    if (lyrics !== null && customLyricsRef.current === null) {
+      hasDroppedLyricsRef.current = true;
+    } else if (lyrics === null) {
+      hasDroppedLyricsRef.current = false;
+    }
+  }, [lyrics]);
   const { settings } = useSettings();
 
   const engineRef = useRef<AudioEngine>(new AudioEngine());
@@ -237,19 +247,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [findChapter]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
-    console.log('[lyrics] loadLyricsCallback called for', bookId, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current, 'bookLyricsEnabled=', settings.bookLyricsEnabled, 'currentLyrics=', lyrics !== null);
+    console.log('[lyrics] loadLyricsCallback for', bookId, 'custom=', customLyricsRef.current, 'bookId=', lyricsBookIdRef.current, 'dropped=', hasDroppedLyricsRef.current, 'enabled=', settings.bookLyricsEnabled);
     // If user has custom lyrics for this book, don't overwrite them
     if (customLyricsRef.current === bookId) {
       console.log('[lyrics] keeping custom lyrics for', bookId);
       return;
     }
-    // If lyrics were set via drag-and-drop (customLyricsRef is null but lyrics exist in state)
-    // and this is the first play of the matching book — keep them
-    if (customLyricsRef.current === null && lyrics !== null && lyricsBookIdRef.current === bookId) {
+    // If lyrics were dropped and this is the first play of the matching book — keep them
+    if (hasDroppedLyricsRef.current && lyricsBookIdRef.current === bookId) {
       console.log('[lyrics] keeping dropped lyrics for first play');
       return;
     }
-    // Different book or no custom lyrics — clear and reload
+    // Different book or no dropped lyrics — clear and reload from disk
+    hasDroppedLyricsRef.current = false;
     customLyricsRef.current = null;
     lyricsBookIdRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
@@ -259,17 +269,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
     const data = await loadLyrics(lyricsPath);
     setLyrics(data);
-  }, [settings.bookLyricsEnabled, settings.bookLyricsPath, lyrics]);
+  }, [settings.bookLyricsEnabled, settings.bookLyricsPath]);
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
-      console.log('[lyrics] playBook called for', book.id, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current);
-      // Clear custom lyrics when switching books
+      console.log('[lyrics] playBook for', book.id, 'custom=', customLyricsRef.current, 'bookId=', lyricsBookIdRef.current, 'dropped=', hasDroppedLyricsRef.current);
+      // Track which book is playing for lyrics
+      lyricsBookIdRef.current = book.id;
+      // Clear custom lyrics flag when switching books
       if (customLyricsRef.current !== book.id) {
         customLyricsRef.current = null;
       }
-      // Track which book is playing for lyrics
-      lyricsBookIdRef.current = book.id;
       const c = clientRef.current;
       if (!c) {
         throw new Error('Not authenticated');
@@ -745,8 +755,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setLyrics(data);
       const id = bookId ?? currentBookRef.current?.id ?? null;
       lyricsBookIdRef.current = data ? id : null;
-      if (data && id) {
-        customLyricsRef.current = id;
+      if (data) {
+        hasDroppedLyricsRef.current = true;
+        if (id) {
+          customLyricsRef.current = id;
+        }
         console.log('[lyrics] custom lyrics set for', id);
       }
     },

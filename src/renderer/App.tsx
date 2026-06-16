@@ -223,18 +223,27 @@ function AppContent() {
 function GlobalDragDropGuard() {
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {
-      console.log('[drag] document dragover', e.dataTransfer?.types);
       e.preventDefault();
+      e.dataTransfer && (e.dataTransfer.dropEffect = 'copy');
     };
     const onDrop = (e: DragEvent) => {
-      console.log('[drag] document drop', e.dataTransfer?.types, e.dataTransfer?.files?.length);
-      e.preventDefault();
+      // Only prevent default if files are present — lets the event reach inner elements
+      if (e.dataTransfer && e.dataTransfer.types.includes('Files')) {
+        console.log('[drag] body drop intercepted, files:', e.dataTransfer.files?.length);
+        e.preventDefault();
+        // Dispatch a custom event so LyricsPanel can pick it up
+        const customEvent = new CustomEvent('file-drop', {
+          detail: { dataTransfer: e.dataTransfer },
+          bubbles: true,
+        });
+        e.target?.dispatchEvent(customEvent);
+      }
     };
-    document.addEventListener('dragover', onDragOver);
-    document.addEventListener('drop', onDrop);
+    document.body.addEventListener('dragover', onDragOver);
+    document.body.addEventListener('drop', onDrop, true); // capture phase
     return () => {
-      document.removeEventListener('dragover', onDragOver);
-      document.removeEventListener('drop', onDrop);
+      document.body.removeEventListener('dragover', onDragOver);
+      document.body.removeEventListener('drop', onDrop, true);
     };
   }, []);
   return null;

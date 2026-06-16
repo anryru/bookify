@@ -33,6 +33,77 @@ export function LyricsPanel() {
     }
   }, [currentIndex]);
 
+  // Listen for custom file-drop event dispatched by GlobalDragDropGuard
+  useEffect(() => {
+    const handleFileDrop = (e: Event) => {
+      const customEvent = e as CustomEvent<{ dataTransfer: DataTransfer }>;
+      const dataTransfer = customEvent.detail?.dataTransfer;
+      console.log('[lyrics] custom file-drop received, types:', dataTransfer?.types, 'files:', dataTransfer?.files?.length);
+
+      if (!dataTransfer) return;
+
+      const files = dataTransfer.files;
+      if (!files || files.length === 0) {
+        console.log('[lyrics] custom file-drop: no files');
+        return;
+      }
+
+      const file = files[0];
+      console.log('[lyrics] custom file-drop file:', file.name, 'size:', file.size, 'type:', file.type, 'path:', (file as any).path);
+
+      const ext = file.name.split('.').pop()?.toLowerCase();
+
+      if (!ext || !['lrc', 'json', 'txt'].includes(ext)) {
+        console.log('[lyrics] custom file-drop: unsupported format:', ext);
+        setError(t('lyrics.unsupportedFormat'));
+        return;
+      }
+
+      (async () => {
+        try {
+          const text = await file.text();
+          console.log('[lyrics] custom file-drop content length:', text.length);
+
+          let parsed = null;
+
+          if (ext === 'lrc') {
+            parsed = parseLrc(text);
+            console.log('[lyrics] lrc parsed:', parsed?.lines?.length, 'lines');
+          } else if (ext === 'json') {
+            const json = JSON.parse(text);
+            console.log('[lyrics] json keys:', Object.keys(json));
+            if (json.lines && Array.isArray(json.lines)) {
+              parsed = {
+                title: json.title || '',
+                language: json.language || 'und',
+                lines: json.lines,
+              };
+              console.log('[lyrics] json parsed:', parsed.lines.length, 'lines');
+            }
+          } else if (ext === 'txt') {
+            parsed = parseTxt(text);
+            console.log('[lyrics] txt parsed:', parsed?.lines?.length, 'lines');
+          }
+
+          if (!parsed) {
+            console.log('[lyrics] parsed is null');
+            setError(t('lyrics.dropEmpty'));
+            return;
+          }
+
+          setCustomLyrics(parsed);
+          console.log('[lyrics] lyrics set successfully');
+        } catch (err) {
+          console.error('[lyrics] parse error:', err);
+          setError(t('lyrics.dropError'));
+        }
+      })();
+    };
+
+    window.addEventListener('file-drop', handleFileDrop);
+    return () => window.removeEventListener('file-drop', handleFileDrop);
+  }, [setCustomLyrics, t]);
+
   const handleDragEnter = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -66,16 +137,16 @@ export function LyricsPanel() {
     setIsDragging(false);
     setError(null);
 
-    console.log('[lyrics] drop', 'types:', e.dataTransfer?.types, 'files:', e.dataTransfer?.files?.length);
+    console.log('[lyrics] native drop', 'types:', e.dataTransfer?.types, 'files:', e.dataTransfer?.files?.length);
 
     const files = e.dataTransfer.files;
     if (!files || files.length === 0) {
-      console.log('[lyrics] drop: no files');
+      console.log('[lyrics] native drop: no files');
       return;
     }
 
     const file = files[0];
-    console.log('[lyrics] drop file:', file.name, 'size:', file.size, 'type:', file.type);
+    console.log('[lyrics] native drop file:', file.name, 'size:', file.size, 'type:', file.type);
 
     const ext = file.name.split('.').pop()?.toLowerCase();
 

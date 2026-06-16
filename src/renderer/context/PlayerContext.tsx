@@ -237,6 +237,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [findChapter]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
+    console.log('[lyrics] loadLyricsCallback called for', bookId, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current, 'bookLyricsEnabled=', settings.bookLyricsEnabled);
     // If user has custom lyrics for this book, don't overwrite them
     if (customLyricsRef.current === bookId) {
       console.log('[lyrics] keeping custom lyrics for', bookId);
@@ -261,6 +262,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {
+      console.log('[lyrics] playBook called for', book.id, 'customLyricsRef=', customLyricsRef.current, 'lyricsBookIdRef=', lyricsBookIdRef.current);
       // Clear custom lyrics when switching books
       if (customLyricsRef.current !== book.id) {
         customLyricsRef.current = null;

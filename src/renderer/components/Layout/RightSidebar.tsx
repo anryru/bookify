@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
-import { usePlayer } from '../../context/PlayerContext';
 import { useTranslation } from 'react-i18next';
 import { ChaptersPanel } from './ChaptersPanel';
 import { LyricsPanel } from './LyricsPanel';
@@ -11,11 +10,8 @@ interface RightSidebarProps {
 
 export function RightSidebar({ isOpen }: RightSidebarProps) {
   const theme = useTheme();
-  const { lyrics } = usePlayer();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'chapters' | 'lyrics'>('chapters');
-
-  const hasLyrics = lyrics !== null && lyrics.lines.length > 0;
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
   return (
@@ -55,25 +51,23 @@ export function RightSidebar({ isOpen }: RightSidebarProps) {
             >
               {t('book.chapters')}
             </button>
-            {hasLyrics && (
-              <button
-                onClick={() => setActiveTab('lyrics')}
-                style={{
-                  flex: 1,
-                  padding: '12px 16px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: activeTab === 'lyrics' ? theme.colors.accent : theme.colors.textMuted,
-                  fontSize: theme.fonts.sizeSm,
-                  fontWeight: activeTab === 'lyrics' ? 600 : 400,
-                  cursor: 'pointer',
-                  borderBottom: activeTab === 'lyrics' ? `2px solid ${theme.colors.accent}` : '2px solid transparent',
-                  transition: 'color 0.15s',
-                }}
-              >
-                {t('player.lyrics')}
-              </button>
-            )}
+            <button
+              onClick={() => setActiveTab('lyrics')}
+              style={{
+                flex: 1,
+                padding: '12px 16px',
+                border: 'none',
+                background: 'transparent',
+                color: activeTab === 'lyrics' ? theme.colors.accent : theme.colors.textMuted,
+                fontSize: theme.fonts.sizeSm,
+                fontWeight: activeTab === 'lyrics' ? 600 : 400,
+                cursor: 'pointer',
+                borderBottom: activeTab === 'lyrics' ? `2px solid ${theme.colors.accent}` : '2px solid transparent',
+                transition: 'color 0.15s',
+              }}
+            >
+              {t('player.lyrics')}
+            </button>
           </div>
 
           {/* Panel content */}

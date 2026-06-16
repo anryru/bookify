@@ -259,7 +259,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
     const data = await loadLyrics(lyricsPath);
     setLyrics(data);
-  }, [settings.bookLyricsEnabled, settings.bookLyricsPath]);
+  }, [settings.bookLyricsEnabled, settings.bookLyricsPath, lyrics]);
 
   const playBook = useCallback(
     async (book: LibraryItem, resumeTime?: number) => {

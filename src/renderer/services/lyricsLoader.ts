@@ -31,10 +31,10 @@ export async function loadLyrics(lyricsPath: string): Promise<LyricsData | null>
   }
 }
 
-export async function saveLyrics(lyricsPath: string, data: LyricsData): Promise<boolean> {
+export async function saveLyrics(dir: string, filename: string, data: LyricsData): Promise<boolean> {
   try {
     const content = JSON.stringify({ title: data.title, language: data.language, lines: data.lines }, null, 2);
-    const result = await window.api.lyrics.write(lyricsPath, content);
+    const result = await window.api.lyrics.write(dir, filename, content);
     return result.success;
   } catch {
     return false;

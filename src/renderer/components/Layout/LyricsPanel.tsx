@@ -98,9 +98,9 @@ export function LyricsPanel() {
 
           // Save to bookLyricsPath
           if (currentBook && settings.bookLyricsPath) {
-            const savePath = `${settings.bookLyricsPath}/${currentBook.id}.json`;
-            console.log('[lyrics] saving to', savePath);
-            saveLyrics(savePath, parsed).then((ok) => {
+            const filename = `${currentBook.id}.json`;
+            console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
+            saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
               console.log('[lyrics] save result:', ok);
             });
           }
@@ -203,9 +203,9 @@ export function LyricsPanel() {
 
       // Save to bookLyricsPath
       if (currentBook && settings.bookLyricsPath) {
-        const savePath = `${settings.bookLyricsPath}/${currentBook.id}.json`;
-        console.log('[lyrics] saving to', savePath);
-        saveLyrics(savePath, parsed).then((ok) => {
+        const filename = `${currentBook.id}.json`;
+        console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
+        saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
           console.log('[lyrics] save result:', ok);
         });
       }

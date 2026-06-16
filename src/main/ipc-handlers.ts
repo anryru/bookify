@@ -110,15 +110,17 @@ export function registerIpcHandlers(): void {
     }
   });
 
-  ipcMain.handle('lyrics:write', async (_event, filePath: string, content: string) => {
+  ipcMain.handle('lyrics:write', async (_event, dir: string, filename: string, content: string) => {
     try {
-      const dir = path.dirname(filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
+      const filePath = path.join(dir, filename);
       await fs.writeFile(filePath, content, 'utf-8');
+      console.log('[lyrics:write] saved to', filePath);
       return { success: true };
     } catch (error) {
+      console.error('[lyrics:write] error:', error);
       return { success: false, error: String(error) };
     }
   });

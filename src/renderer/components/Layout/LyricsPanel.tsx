@@ -96,16 +96,17 @@ export function LyricsPanel() {
           setCustomLyrics(parsed);
           console.log('[lyrics] lyrics set successfully');
 
-          // Save to bookLyricsPath
-          console.log('[lyrics] save check: currentBook=', currentBook?.id, 'bookLyricsPath=', settings.bookLyricsPath, 'bookLyricsEnabled=', settings.bookLyricsEnabled);
-          if (currentBook && settings.bookLyricsPath) {
-            const filename = `${currentBook.id}.json`;
+          // Save to bookLyricsPath if configured
+          if (settings.bookLyricsPath) {
+            const filename = currentBook
+              ? `${currentBook.id}.json`
+              : `${file.name.replace(/\.[^.]+$/, '')}.json`;
             console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
             saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
               console.log('[lyrics] save result:', ok);
             });
           } else {
-            console.log('[lyrics] SKIP save: no currentBook or no bookLyricsPath');
+            console.log('[lyrics] SKIP save: no bookLyricsPath configured');
           }
         } catch (err) {
           console.error('[lyrics] parse error:', err);
@@ -204,13 +205,17 @@ export function LyricsPanel() {
       setCustomLyrics(parsed);
       console.log('[lyrics] lyrics set successfully');
 
-      // Save to bookLyricsPath
-      if (currentBook && settings.bookLyricsPath) {
-        const filename = `${currentBook.id}.json`;
+      // Save to bookLyricsPath if configured
+      if (settings.bookLyricsPath) {
+        const filename = currentBook
+          ? `${currentBook.id}.json`
+          : `${file.name.replace(/\.[^.]+$/, '')}.json`;
         console.log('[lyrics] saving to dir:', settings.bookLyricsPath, 'file:', filename);
         saveLyrics(settings.bookLyricsPath, filename, parsed).then((ok) => {
           console.log('[lyrics] save result:', ok);
         });
+      } else {
+        console.log('[lyrics] SKIP save: no bookLyricsPath configured');
       }
     } catch (err) {
       console.error('[lyrics] parse error:', err);

@@ -241,13 +241,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       console.log('[lyrics] keeping custom lyrics for', bookId);
       return;
     }
+    // Different book — clear custom lyrics flag and load from disk
     customLyricsRef.current = null;
     if (!settings.bookLyricsEnabled || !settings.bookLyricsPath) {
-      // Only clear lyrics if there are no custom ones in state
-      setLyrics((prev) => {
-        // If current lyrics were from a different book, clear them
-        return prev;
-      });
+      setLyrics(null);
       return;
     }
     const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;

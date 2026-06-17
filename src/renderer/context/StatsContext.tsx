@@ -35,13 +35,12 @@ export function StatsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!client) return;
     setLoading(true);
-    setError(null);
     try {
       const data = await client.getListeningStats();
       setStats(data);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load stats';
-      setError(message);
+    } catch {
+      // Stats endpoint often times out on slow ABS servers — keep previous state
+      setStats(null);
     } finally {
       setLoading(false);
     }

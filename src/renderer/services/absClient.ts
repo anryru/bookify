@@ -321,7 +321,7 @@ export class ABSClient {
   }
 
   async getListeningStats(): Promise<ListeningStats> {
-    return this.request<ListeningStats>('/api/me/listening-stats');
+    return this.request<ListeningStats>('/api/me/listening-stats', {}, 30000);
   }
 
   async getListeningSessions(itemsPerPage = 10, page = 0): Promise<{

@@ -73,6 +73,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const bookOffsetsRef = useRef<Map<string, number>>(new Map());
   const totalBooksRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const loadingInitialRef = useRef(false);
 
   const buildRecentlyAdded = useCallback((allBooks: LibraryItem[]) => {
     const sorted = [...allBooks].sort((a, b) => {
@@ -85,8 +86,19 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadInitial = useCallback(async () => {
-    if (!client) return;
+    if (!client) {
+      console.log('[LibraryContext] loadInitial early return — no client');
+      return;
+    }
 
+    // Prevent concurrent calls (React StrictMode, rapid auth changes, etc.)
+    if (loadingInitialRef.current) {
+      console.log('[LibraryContext] loadInitial already in progress, skipping');
+      return;
+    }
+    loadingInitialRef.current = true;
+
+    console.log('[LibraryContext] loadInitial start');
     setLoading(true);
     setError(null);
     setBooks([]);
@@ -95,18 +107,37 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     totalBooksRef.current = 0;
 
     try {
-      // Fetch libraries and in-progress items in parallel
-      const [libs, progressItems] = await Promise.all([
+      // Fetch libraries and in-progress items in parallel — each can fail independently
+      const [libsResult, progressResult] = await Promise.allSettled([
         client.getLibraries(),
         client.getInProgressItems(),
       ]);
 
+      const libs = libsResult.status === 'fulfilled' ? libsResult.value : [];
+      const progressItems = progressResult.status === 'fulfilled' ? progressResult.value : [];
+
+      if (libsResult.status === 'rejected') {
+        console.error('[LibraryContext] getLibraries failed:', libsResult.reason);
+      }
+      if (progressResult.status === 'rejected') {
+        console.warn('[LibraryContext] getInProgressItems failed (non-fatal):', progressResult.reason);
+      }
+
+      console.log('[LibraryContext] libs:', libs.length, 'in-progress:', progressItems.length);
       setLibraries(libs);
       setInProgress(progressItems);
 
       // Fetch first batch of books (limit=50 per library)
       const bookLibraries = libs.filter((lib) => lib.mediaType === 'book');
-      const firstBatchResults = await Promise.all(
+      console.log('[LibraryContext] bookLibraries:', bookLibraries.length);
+
+      if (bookLibraries.length === 0) {
+        console.warn('[LibraryContext] no book libraries found — nothing to load');
+        setLoading(false);
+        return;
+      }
+
+      const firstBatchResults = await Promise.allSettled(
         bookLibraries.map((lib) =>
           client.getLibraryItems(lib.id, { limit: INITIAL_LIMIT, offset: 0 })
         )
@@ -114,28 +145,42 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
       const firstBatch: LibraryItem[] = [];
       for (let i = 0; i < bookLibraries.length; i++) {
-        const lib = bookLibraries[i];
         const result = firstBatchResults[i];
-        firstBatch.push(...result.items);
-        bookOffsetsRef.current.set(lib.id, result.items.length);
-        totalBooksRef.current += result.total;
+        if (result.status === 'fulfilled') {
+          firstBatch.push(...result.value.items);
+          bookOffsetsRef.current.set(bookLibraries[i].id, result.value.items.length);
+          totalBooksRef.current += result.value.total;
+          console.log('[LibraryContext] lib:', bookLibraries[i].id, 'items:', result.value.items.length, 'total:', result.value.total);
+        } else {
+          console.error('[LibraryContext] getLibraryItems failed for', bookLibraries[i].id, ':', result.reason);
+          bookOffsetsRef.current.set(bookLibraries[i].id, 0);
+        }
       }
 
+      console.log('[LibraryContext] firstBatch total:', firstBatch.length, 'totalBooks:', totalBooksRef.current);
       setBooks(firstBatch);
       buildRecentlyAdded(firstBatch);
       setHasMoreBooks(firstBatch.length < totalBooksRef.current);
 
-      // Fetch series, collections, authors, narrators in parallel
-      const [seriesResults, collectionResults, authorResults, narratorResults] = await Promise.all([
-        Promise.all(bookLibraries.map((lib) => client.getSeries(lib.id))),
-        Promise.all(bookLibraries.map((lib) => client.getCollections(lib.id))),
-        Promise.all(bookLibraries.map((lib) => client.getAuthors(lib.id))),
-        Promise.all(bookLibraries.map((lib) => client.getNarrators(lib.id))),
+      // Fetch series, collections, authors, narrators in parallel — each can fail independently
+      const [seriesSettled, collectionsSettled, authorsSettled, narratorsSettled] = await Promise.allSettled([
+        Promise.allSettled(bookLibraries.map((lib) => client.getSeries(lib.id))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getCollections(lib.id))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getAuthors(lib.id))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getNarrators(lib.id))),
       ]);
-      setSeries(seriesResults.flat());
-      setCollections(collectionResults.flat());
-      setAuthors(authorResults.flat());
-      setNarrators(narratorResults.flat());
+
+      const extractFulfilled = <T,>(settled: PromiseSettledResult<PromiseSettledResult<T>[]>): T[] => {
+        if (settled.status === 'rejected') return [];
+        return settled.value
+          .filter((r): r is PromiseFulfilledResult<T> => r.status === 'fulfilled')
+          .flatMap((r) => r.value);
+      };
+
+      setSeries(extractFulfilled(seriesSettled));
+      setCollections(extractFulfilled(collectionsSettled));
+      setAuthors(extractFulfilled(authorsSettled));
+      setNarrators(extractFulfilled(narratorsSettled));
 
       // Build bookmarks map
       const currentUser = userRef.current;
@@ -151,8 +196,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load library data';
+      console.error('[LibraryContext] loadInitial error:', err);
       setError(message);
     } finally {
+      loadingInitialRef.current = false;
+      console.log('[LibraryContext] loadInitial done, setting loading=false');
       setLoading(false);
     }
   }, [client, buildRecentlyAdded]);
@@ -231,9 +279,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     }
   }, [client]);
 
+  const loadInitialRef = useRef(loadInitial);
+  useEffect(() => { loadInitialRef.current = loadInitial; }, [loadInitial]);
+
   useEffect(() => {
+    console.log('[LibraryContext] auth effect — isAuthenticated:', isAuthenticated, 'client:', !!client, 'user:', !!user);
     if (isAuthenticated) {
-      loadInitial();
+      loadInitialRef.current();
     } else {
       setLibraries([]);
       setBooks([]);
@@ -247,7 +299,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setError(null);
       setHasMoreBooks(true);
     }
-  }, [isAuthenticated, loadInitial]);
+  }, [isAuthenticated]);
 
   const value: LibraryContextType = {
     libraries,

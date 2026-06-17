@@ -10,11 +10,8 @@ import { useSettings } from '../../context/SettingsContext';
 
 export function LyricsPanel() {
   const theme = useTheme();
-  const { lyrics, currentTime, seek, setCustomLyrics, currentBook, viewedBook } = usePlayer();
-  const activeBook = viewedBook ?? currentBook;
-  const isViewing = viewedBook !== null && viewedBook.id !== currentBook?.id;
+  const { lyrics, currentTime, seek, setCustomLyrics, currentBook, viewedBook, isPlaying } = usePlayer();
   const [viewedLyrics, setViewedLyrics] = useState<LyricsData | null>(null);
-  const activeLyrics = isViewing ? viewedLyrics : lyrics;
   const { settings } = useSettings();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
@@ -24,12 +21,17 @@ export function LyricsPanel() {
   const [error, setError] = useState<string | null>(null);
   const dragCounter = useRef(0);
 
-  const lines = activeLyrics?.lines ?? [];
-  const currentIndex = getCurrentLyricIndex(lines, currentTime);
+  // Priority: playing → currentBook lyrics; paused → viewedBook lyrics
+  const showViewedLyrics = !isPlaying && viewedBook !== null;
+  const activeLyrics = showViewedLyrics ? viewedLyrics : lyrics;
+  const activeBook = showViewedLyrics ? viewedBook : (currentBook ?? viewedBook);
 
-  // Load lyrics when viewedBook changes (user opens a book without playing)
+  const lines = activeLyrics?.lines ?? [];
+  const currentIndex = isPlaying ? getCurrentLyricIndex(lines, currentTime) : -1;
+
+  // Load lyrics for viewedBook (used when paused)
   useEffect(() => {
-    if (!viewedBook || viewedBook.id === currentBook?.id) {
+    if (!viewedBook) {
       setViewedLyrics(null);
       return;
     }
@@ -41,7 +43,7 @@ export function LyricsPanel() {
     loadLyricsFromDisk(lyricsPath).then((data) => {
       setViewedLyrics(data);
     });
-  }, [viewedBook?.id, currentBook?.id, settings.bookLyricsPath]);
+  }, [viewedBook?.id, settings.bookLyricsPath]);
 
   const shouldCenterRef = useRef(false);
 
@@ -275,17 +277,17 @@ export function LyricsPanel() {
       onDrop={handleDrop}
     >
       {lines.map((line, i) => {
-        const isActive = i === currentIndex;
-        const isPast = i < currentIndex;
+        const isActive = isPlaying && i === currentIndex;
+        const isPast = isPlaying && i < currentIndex;
 
         return (
           <div
             key={i}
             ref={isActive ? activeRef : undefined}
-            onClick={() => seek(line.start)}
+            onClick={() => { if (isPlaying) seek(line.start); }}
             style={{
               padding: '8px 16px',
-              cursor: 'pointer',
+              cursor: isPlaying ? 'pointer' : 'default',
               fontSize: isActive ? theme.fonts.sizeLg : theme.fonts.sizeMd,
               color: isActive
                 ? theme.colors.accent

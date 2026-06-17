@@ -2,13 +2,31 @@ appId: com.bookplayer.app
 productName: BookPlayer
 directories:
   output: release
+
 win:
   target:
     - target: nsis
       arch:
         - x64
   icon: assets/icon.ico
+
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  icon: assets/icon.png
+  category: AudioVideo
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+  icon: assets/icon.icns
+  category: public.app-category.music

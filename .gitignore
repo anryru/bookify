@@ -28,6 +28,7 @@ AGENTS.md
 CLAUDE.md
 GEMINI.md
 .claude/
+.superpowers/
 docs/superpowers/
 docs/specs/
 

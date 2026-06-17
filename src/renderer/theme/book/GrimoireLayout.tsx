@@ -30,10 +30,8 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
 
   const toggleSidebar = useCallback(() => {
-    const next = !rightSidebarOpen;
-    setRightSidebarOpen(next);
-    window.electron?.resize(next ? 400 : -400);
-  }, [rightSidebarOpen]);
+    setRightSidebarOpen((prev) => !prev);
+  }, []);
 
   return (
     <div style={{

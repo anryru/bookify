@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlayer } from '../../context/PlayerContext';
 import { useTranslation } from 'react-i18next';
-import { getCurrentLyricIndex, saveLyrics } from '../../services/lyricsLoader';
+import { getCurrentLyricIndex, loadLyrics as loadLyricsFromDisk, saveLyrics, type LyricsData } from '../../services/lyricsLoader';
 import { parseLrc } from '../../utils/lrcParser';
 import { parseTxt } from '../../utils/txtParser';
 import { LyricsDropZone } from './LyricsDropZone';
@@ -10,7 +10,11 @@ import { useSettings } from '../../context/SettingsContext';
 
 export function LyricsPanel() {
   const theme = useTheme();
-  const { lyrics, currentTime, seek, setCustomLyrics, currentBook } = usePlayer();
+  const { lyrics, currentTime, seek, setCustomLyrics, currentBook, viewedBook } = usePlayer();
+  const activeBook = viewedBook ?? currentBook;
+  const isViewing = viewedBook !== null && viewedBook.id !== currentBook?.id;
+  const [viewedLyrics, setViewedLyrics] = useState<LyricsData | null>(null);
+  const activeLyrics = isViewing ? viewedLyrics : lyrics;
   const { settings } = useSettings();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
@@ -20,8 +24,26 @@ export function LyricsPanel() {
   const [error, setError] = useState<string | null>(null);
   const dragCounter = useRef(0);
 
-  const lines = lyrics?.lines ?? [];
+  const lines = activeLyrics?.lines ?? [];
   const currentIndex = getCurrentLyricIndex(lines, currentTime);
+
+  // Load lyrics when viewedBook changes (user opens a book without playing)
+  useEffect(() => {
+    if (!viewedBook || viewedBook.id === currentBook?.id) {
+      setViewedLyrics(null);
+      return;
+    }
+    if (!settings.bookLyricsPath) {
+      setViewedLyrics(null);
+      return;
+    }
+    const lyricsPath = `${settings.bookLyricsPath}/${viewedBook.id}.json`;
+    loadLyricsFromDisk(lyricsPath).then((data) => {
+      setViewedLyrics(data);
+    });
+  }, [viewedBook?.id, currentBook?.id, settings.bookLyricsPath]);
+
+  const shouldCenterRef = useRef(false);
 
   useEffect(() => {
     if (activeRef.current && listRef.current) {
@@ -29,11 +51,24 @@ export function LyricsPanel() {
       const active = activeRef.current;
       const containerRect = container.getBoundingClientRect();
       const activeRect = active.getBoundingClientRect();
-      if (activeRect.top < containerRect.top || activeRect.bottom > containerRect.bottom) {
+      const containerCenter = containerRect.top + containerRect.height / 2;
+
+      // Once the active line passes the center point, lock to center mode
+      if (!shouldCenterRef.current && activeRect.top <= containerCenter) {
+        shouldCenterRef.current = true;
+      }
+
+      // If the line is out of view OR we're in center mode, scroll to center
+      if (shouldCenterRef.current || activeRect.top < containerRect.top || activeRect.bottom > containerRect.bottom) {
         active.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }
   }, [currentIndex]);
+
+  // Reset center mode when lyrics change (new book / new file)
+  useEffect(() => {
+    shouldCenterRef.current = false;
+  }, [activeLyrics?.title]);
 
   // Listen for custom file-drop event dispatched by GlobalDragDropGuard
   useEffect(() => {
@@ -81,8 +116,8 @@ export function LyricsPanel() {
 
           setCustomLyrics(parsed);
 
-          if (currentBook && settings.bookLyricsPath) {
-            saveLyrics(settings.bookLyricsPath, `${currentBook.id}.json`, parsed);
+          if (activeBook && settings.bookLyricsPath) {
+            saveLyrics(settings.bookLyricsPath, `${activeBook.id}.json`, parsed);
           }
         } catch (err) {
           console.error('[LyricsPanel] parse error:', err);
@@ -93,7 +128,7 @@ export function LyricsPanel() {
 
     window.addEventListener('file-drop', handleFileDrop);
     return () => window.removeEventListener('file-drop', handleFileDrop);
-  }, [setCustomLyrics, t, currentBook, settings.bookLyricsPath]);
+  }, [setCustomLyrics, t, activeBook, settings.bookLyricsPath]);
 
   const handleDragEnter = (e: DragEvent) => {
     e.preventDefault();
@@ -164,8 +199,8 @@ export function LyricsPanel() {
       setCustomLyrics(parsed);
 
       // Save to disk only if a book is currently active (has correct bookId)
-      if (currentBook && settings.bookLyricsPath) {
-        const filename = `${currentBook.id}.json`;
+      if (activeBook && settings.bookLyricsPath) {
+        const filename = `${activeBook.id}.json`;
         saveLyrics(settings.bookLyricsPath, filename, parsed);
       }
     } catch (err) {
@@ -188,7 +223,7 @@ export function LyricsPanel() {
     );
   }
 
-  if (!lyrics) {
+  if (!activeLyrics) {
     return (
       <div
         style={{

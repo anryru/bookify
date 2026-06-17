@@ -22,7 +22,7 @@ type ActiveTab = 'chapters' | 'bookmarks';
 export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSeriesClick }: BookDetailProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { playBook, seek, seekToChapter, currentBook, currentTime, isPlaying, togglePlay } = usePlayer();
+  const { playBook, seek, seekToChapter, currentBook, currentTime, isPlaying, togglePlay, setViewedBook } = usePlayer();
   const { bookmarks: allBookmarks, refreshBookmarks } = useLibrary();
   const theme = useTheme();
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
@@ -46,17 +46,25 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   useEffect(() => {
     if (!client) {
       setFullBook(book);
+      setViewedBook(book);
       return;
     }
     let cancelled = false;
     client.getItem(book.id).then((item) => {
       if (!cancelled) {
         setFullBook(item);
+        setViewedBook(item);
       }
     }).catch(() => {
-      if (!cancelled) setFullBook(book);
+      if (!cancelled) {
+        setFullBook(book);
+        setViewedBook(book);
+      }
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      setViewedBook(null);
+    };
   }, [client, book.id]);
 
   const handlePlay = useCallback(async () => {

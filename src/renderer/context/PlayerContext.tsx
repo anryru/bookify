@@ -22,6 +22,7 @@ export const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.7
 
 interface PlayerState {
   currentBook: LibraryItem | null;
+  viewedBook: LibraryItem | null;
   isPlaying: boolean;
   currentTime: number;
   duration: number;
@@ -51,6 +52,7 @@ interface PlayerContextType extends PlayerState {
   bookmark: (onCreated?: () => void) => Promise<void>;
   loadLyrics: (bookId: string) => Promise<void>;
   setCustomLyrics: (data: LyricsData | null, bookId?: string) => void;
+  setViewedBook: (book: LibraryItem | null) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -67,6 +69,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const { client } = useAuth();
 
   const [currentBook, setCurrentBook] = useState<LibraryItem | null>(null);
+  const [viewedBook, setViewedBook] = useState<LibraryItem | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -728,6 +731,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const value: PlayerContextType = {
     currentBook,
+    viewedBook,
     isPlaying,
     currentTime,
     duration,
@@ -753,6 +757,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     toggleProgressMode,
     bookmark,
     loadLyrics: loadLyricsCallback,
+    setViewedBook,
     setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
       const id = bookId ?? currentBookRef.current?.id;
       setLyrics(data);

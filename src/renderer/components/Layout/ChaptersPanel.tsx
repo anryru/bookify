@@ -14,13 +14,15 @@ function formatTime(seconds: number): string {
 
 export function ChaptersPanel() {
   const theme = useTheme();
-  const { currentBook, currentChapter, currentTime, seekToChapter } = usePlayer();
+  const { currentBook, viewedBook, currentChapter, currentTime, seekToChapter } = usePlayer();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
 
-  const chapters = currentBook?.media.chapters ?? [];
+  const activeBook = viewedBook ?? currentBook;
+  const chapters = activeBook?.media.chapters ?? [];
+  const isPlayingThisBook = currentBook?.id === activeBook?.id;
 
   useEffect(() => {
     if (activeRef.current && listRef.current) {
@@ -34,7 +36,7 @@ export function ChaptersPanel() {
     }
   }, [currentChapter?.id]);
 
-  if (!currentBook) {
+  if (!activeBook) {
     return (
       <div style={{ padding: 20, color: theme.colors.textMuted, textAlign: 'center', fontSize: theme.fonts.sizeSm }}>
         {t('player.noBookPlaying')}
@@ -57,7 +59,7 @@ export function ChaptersPanel() {
   return (
     <div ref={listRef} style={{ overflowY: 'auto', flex: 1 }}>
       {chapters.map((chapter) => {
-        const isActive = currentChapter?.id === chapter.id;
+        const isActive = isPlayingThisBook && currentChapter?.id === chapter.id;
         const chapterProgress = isActive && currentTime >= chapter.start && currentTime < chapter.end
           ? ((currentTime - chapter.start) / (chapter.end - chapter.start)) * 100
           : 0;

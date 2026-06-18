@@ -1,5 +1,5 @@
-appId: com.bookplayer.app
-productName: BookPlayer
+appId: com.bookify.app
+productName: Bookify
 directories:
   output: release
 

@@ -100,7 +100,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const ok = window.confirm(t('settings.disconnectConfirm'));
     if (!ok) return;
     window.api.settings.clear().catch(() => {});
-    localStorage.removeItem('bookplayer_auth');
+    localStorage.removeItem('bookify_auth');
     window.location.reload();
   }, [t]);
 

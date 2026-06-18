@@ -1,4 +1,4 @@
-# BookPlayer
+# Bookify
 
 Кроссплатформенный десктопный плеер для аудиокниг и электронных книг, работающий с сервером [Audiobookshelf](https://www.audiobookshelf.org/). Построен на Electron + React + TypeScript.
 
@@ -201,8 +201,8 @@
 
 ```bash
 # Клонирование
-git clone https://github.com/anruy/bookplayer.git
-cd bookplayer
+git clone https://github.com/anryru/bookify.git
+cd bookify
 
 # Установка зависимостей
 npm install
@@ -224,7 +224,7 @@ npm run dist
 ## Структура проекта
 
 ```
-bookplayer/
+bookify/
 ├── src/
 │   ├── main/              # Electron main процесс
 │   │   ├── index.ts       # Точка входа

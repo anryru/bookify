@@ -1,5 +1,5 @@
 {
-  "name": "bookplayer",
+  "name": "bookify",
   "version": "0.1.0",
   "description": "Audio book player with chapter support and streaming",
   "main": "out/main/index.js",

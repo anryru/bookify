@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, type React
 import { ABSClient } from '../services/absClient';
 import type { User, ServerConfig } from '../types/abs';
 
-const STORAGE_KEY = 'bookplayer_auth';
+const STORAGE_KEY = 'bookify_auth';
 
 interface AuthState {
   isAuthenticated: boolean;

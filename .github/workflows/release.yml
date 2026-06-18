@@ -26,11 +26,18 @@ jobs:
       - name: Create installer (NSIS)
         run: npx electron-builder --win nsis --x64 --publish never
 
+      - name: Rename with OS prefix
+        run: |
+          Get-ChildItem release/*.exe | ForEach-Object {
+            $newName = $_.Name -replace '^', 'Windows_'
+            Rename-Item $_.FullName $newName
+          }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: release/*.exe
+          path: release/Windows_*.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -53,11 +60,17 @@ jobs:
       - name: Create AppImage
         run: npx electron-builder --linux AppImage --x64 --publish never
 
+      - name: Rename with OS prefix
+        run: |
+          for f in release/*.AppImage; do
+            mv "$f" "release/Linux_$(basename "$f")"
+          done
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: release/*.AppImage
+          path: release/Linux_*.AppImage
 
   build-macos:
     runs-on: macos-latest
@@ -80,11 +93,17 @@ jobs:
       - name: Create DMG
         run: npx electron-builder --mac dmg --x64 --publish never
 
+      - name: Rename with OS prefix
+        run: |
+          for f in release/*.dmg; do
+            mv "$f" "release/macOS_$(basename "$f")"
+          done
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
-          path: release/*.dmg
+          path: release/macOS_*.dmg
 
   attach-to-release:
     needs: [build-windows, build-linux, build-macos]

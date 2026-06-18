@@ -51,7 +51,7 @@ export function LeftSidebar({ activeView, onNavigate }: LeftSidebarProps) {
           textTransform: 'uppercase',
           fontWeight: 600,
         }}>
-          ✦ BookPlayer ✦
+          ✦ Bookify ✦
         </div>
       )}
       <ul style={{ listStyle: 'none', margin: 0, padding: isGrimoire ? '16px 0 0 0' : '24px 0 0 0', flex: 1 }}>

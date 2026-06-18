@@ -114,7 +114,7 @@ export function GrimoireLayout({ activeView, onNavigate, children, playerBar, ha
             opacity: 0.5,
             fontFamily: "'UnifrakturMaguntia', 'MedievalSharp', serif",
           }}>
-            BOOKPLAYER
+            BOOKIFY
           </div>
 
           {/* Bottom spine ornament */}

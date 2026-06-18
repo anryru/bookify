@@ -16,7 +16,7 @@
     "noItems": "Пока ничего нет"
   },
   "auth": {
-    "title": "BookPlayer",
+    "title": "Bookify",
     "subtitle": "Подключение к AudioBookShelf",
     "serverUrl": "URL сервера",
     "serverUrlPlaceholder": "http://192.168.1.100:13378",

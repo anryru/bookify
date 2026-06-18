@@ -182,8 +182,8 @@ export class ABSClient {
     }
   ): Promise<PlayResponse> {
     const body = {
-      deviceId: 'bookplayer-desktop',
-      clientName: 'BookPlayer',
+      deviceId: 'bookify-desktop',
+      clientName: 'Bookify',
       clientVersion: '0.1.0',
       mediaPlayer: 'html5',
       forceDirectPlay: options?.forceDirectPlay ?? false,

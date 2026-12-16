@@ -30,7 +30,17 @@ import type { LibraryItem, Series, Collection, Author, Narrator } from './types/
 
 function AppContent() {
   const { isAuthenticated, isLoading, client } = useAuth();
-  const { books, inProgress, refreshBookmarks, series: librarySeries, error: libraryError, refresh: refreshLibrary } = useLibrary();
+  const {
+    books,
+    inProgress,
+    refreshBookmarks,
+    series: librarySeries,
+    error: libraryError,
+    refresh: refreshLibrary,
+    hasMoreBooks,
+    loadingMore,
+    loadMoreBooks,
+  } = useLibrary();
   const { settings } = useSettings();
   const player = usePlayer();
   const { t } = useTranslation();
@@ -135,7 +145,15 @@ function AppContent() {
       case 'library':
         return (
           <div style={{ padding: '24px 32px' }}>
-            <BookList books={books} title="Library" onBookClick={handleBookClick} />
+            <BookList
+              books={books}
+              title="Library"
+              onBookClick={handleBookClick}
+              infiniteScroll
+              hasMore={hasMoreBooks}
+              loadingMore={loadingMore}
+              onLoadMore={loadMoreBooks}
+            />
           </div>
         );
       case 'series':

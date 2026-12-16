@@ -11,7 +11,7 @@ import { AudioEngine } from '../services/audioEngine';
 import { ProgressTracker } from '../services/progressTracker';
 import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
-import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
+import type { LibraryItem, Chapter, AudioTrack, PlaybackSession, MediaProgress } from '../types/abs';
 import { loadLyrics, saveLyrics, type LyricsData } from '../services/lyricsLoader';
 import { clearPendingProgress, loadPendingProgress, savePendingProgress } from '../services/pendingProgress';
 import { notifyLibraryProgress } from '../services/libraryProgressBridge';
@@ -144,6 +144,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const queueActiveRef = useRef(false); // true when a queue session is active
   const currentBookRef = useRef<LibraryItem | null>(null);
   const quittingRef = useRef(false);
+  const lastKnownServerProgressRef = useRef<{
+    bookId: string;
+    currentTime: number;
+    lastUpdate: number;
+  } | null>(null);
 
   const getEngine = useCallback((): AudioEngine => {
     if (!engineRef.current) {
@@ -159,12 +164,46 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     try {
       const progress = await c.getProgress(bookId);
       if (progress) {
+        lastKnownServerProgressRef.current = {
+          bookId,
+          currentTime: progress.currentTime,
+          lastUpdate: progress.lastUpdate,
+        };
         notifyLibraryProgress(bookId, progress);
       }
     } catch {
       // Keep the existing cached progress if the server cannot be reached.
     }
   }, []);
+
+  const getFreshServerProgress = useCallback(
+    async (bookId: string): Promise<MediaProgress | null> => {
+      const c = clientRef.current;
+      if (!c) return null;
+
+      try {
+        const progress = await c.getProgress(bookId);
+        if (!progress) return null;
+
+        const known = lastKnownServerProgressRef.current;
+        const isNewer = !known
+          || known.bookId !== bookId
+          || progress.lastUpdate > known.lastUpdate;
+
+        lastKnownServerProgressRef.current = {
+          bookId,
+          currentTime: progress.currentTime,
+          lastUpdate: progress.lastUpdate,
+        };
+        notifyLibraryProgress(bookId, progress);
+
+        return isNewer ? progress : null;
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
 
   const flushProgressAndRefresh = useCallback(() => {
     const tracker = trackerRef.current;
@@ -424,6 +463,46 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [handleBeforeQuit]);
 
+  // Pick up progress changed on another device as soon as the window regains focus.
+  useEffect(() => {
+    const refreshWhilePaused = () => {
+      const book = currentBookRef.current;
+      if (!book || isPlayingRef.current) return;
+
+      void getFreshServerProgress(book.id)
+        .then((freshProgress) => {
+          if (!freshProgress) return;
+          if (currentBookRef.current?.id !== book.id || isPlayingRef.current) return;
+
+          const target = freshProgress.currentTime;
+          trackerRef.current?.updateCurrentTime?.(target);
+          setCurrentTime(target);
+          setCurrentChapter(null);
+
+          const tracks = tracksRef.current;
+          if (tracks.length > 1) {
+            void loadTrackAtTime(target, false);
+          } else {
+            getEngine().seek(target);
+          }
+        })
+        .catch(() => {
+          // Resume can still be corrected when the user presses play.
+        });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshWhilePaused();
+    };
+
+    window.addEventListener('focus', refreshWhilePaused);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', refreshWhilePaused);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [getEngine, getFreshServerProgress]);
+
   // Reconcile progress that could not be sent before the previous shutdown.
   useEffect(() => {
     if (!client) return;
@@ -513,15 +592,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // If this book is already loaded, just resume
+      // If this book is already loaded, resume it. When no explicit target was
+      // requested, pick up progress that another device may have saved.
       if (currentBook?.id === book.id && sessionId) {
-        if (resumeTime !== undefined && resumeTime > 0) {
+        let targetTime = resumeTime;
+        if (targetTime === undefined) {
+          const freshProgress = await getFreshServerProgress(book.id);
+          if (freshProgress) {
+            targetTime = freshProgress.currentTime;
+          }
+        }
+
+        if (targetTime !== undefined) {
+          trackerRef.current?.updateCurrentTime?.(targetTime);
+          setCurrentTime(targetTime);
+          setCurrentChapter(null);
+
           const tracks = tracksRef.current;
           if (tracks.length > 1) {
             // Multi-track: need to find correct track and seek to local position
-            await loadTrackAtTime(resumeTime, true);
+            await loadTrackAtTime(targetTime, true);
           } else {
-            engine.seek(resumeTime);
+            engine.seek(targetTime);
             await engine.play();
             setIsPlaying(true);
             isPlayingRef.current = true;
@@ -599,6 +691,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Always fetch fresh progress from server for this book
       const serverProgress = await c.getProgress(book.id);
       if (serverProgress) {
+        lastKnownServerProgressRef.current = {
+          bookId: book.id,
+          currentTime: serverProgress.currentTime,
+          lastUpdate: serverProgress.lastUpdate,
+        };
         notifyLibraryProgress(book.id, serverProgress);
       }
 
@@ -685,7 +782,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Start progress tracking
       tracker.startTracking(playResponse.id, totalDuration);
     },
-    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback, flushSession, getEngine]
+    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback, flushSession, getEngine, getFreshServerProgress]
   );
 
   const updateQueueState = useCallback((books: LibraryItem[]) => {
@@ -765,6 +862,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const book = currentBookRef.current;
+
     void engine.play()
       .then(() => {
         setIsPlaying(true);
@@ -777,7 +876,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         isPlayingRef.current = false;
         trackerRef.current?.setPlaying?.(false);
       });
-  }, [getEngine, flushProgressAndRefresh]);
+
+    if (book) {
+      void getFreshServerProgress(book.id)
+        .then((freshProgress) => {
+          if (!freshProgress) return;
+          if (currentBookRef.current?.id !== book.id) return;
+          if (!isPlayingRef.current) return;
+
+          const target = freshProgress.currentTime;
+          trackerRef.current?.updateCurrentTime?.(target);
+          setCurrentTime(target);
+          setCurrentChapter(null);
+
+          const tracks = tracksRef.current;
+          if (tracks.length > 1) {
+            void loadTrackAtTime(target, true);
+          } else {
+            engine.seek(target);
+          }
+        })
+        .catch(() => {
+          // Starting local playback is still valid when the server is unreachable.
+        });
+    }
+  }, [getEngine, flushProgressAndRefresh, getFreshServerProgress]);
 
   // Helper: load a specific track by absolute book time, seek to local position, and optionally resume playback
   const loadTrackAtTime = useCallback(

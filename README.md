@@ -1,265 +1,250 @@
 # Bookify
 
-Кроссплатформенный десктопный плеер для аудиокниг и электронных книг, работающий с сервером [Audiobookshelf](https://www.audiobookshelf.org/). Построен на Electron + React + TypeScript.
+**English** | [Русский](README.ru.md)
 
-## Возможности
+A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.org/) that brings audiobook playback, EPUB reading, and synchronized listening and reading progress into one app. Built with Electron, React, and TypeScript.
 
-### Авторизация и подключение
+[Download the latest release](https://github.com/anryru/bookify/releases/latest)
 
-- Подключение к любому серверу Audiobookshelf по URL
-- Авторизация по логину и паролю или по API-ключу
-- Поддержка нескольких книжных библиотек на сервере
-- Синхронизация прогресса прослушивания с сервером
+![Bookify home screen with the audio player](docs/screenshots/home.png)
 
-### Главная страница
+## Screenshots
 
-- Карточки книг с обложками
-- Быстрый доступ к недавно добавленным книгам
-- Настройка плотности сетки (компактная / комфортная)
-- Поддержка тёмной и светлой темы
+| Library | Book details |
+| --- | --- |
+| ![Library](docs/screenshots/library.png) | ![Book details](docs/screenshots/book.png) |
+| EPUB reader | EPUB table of contents |
+| ![EPUB reader with an embedded illustration](docs/screenshots/reader.png) | ![EPUB table of contents](docs/screenshots/reader-toc.png) |
+| Statistics | Grimoire design |
+| ![Statistics](docs/screenshots/stats.png) | ![Grimoire design](docs/screenshots/grimoire.png) |
 
-### Библиотека
+## Contents
 
-- Просмотр книг библиотеки с догрузкой по 50 штук
-- Поиск по названию, автору, чтецу
+- [Features](#features)
+- [Desktop integration](#desktop-integration)
+- [Auto-updates](#auto-updates)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Configuration](#configuration)
+- [Known limitations](#known-limitations)
+- [License](#license)
 
-### Страница книги
+## Features
 
-- Детальная информация: обложка, автор, чтец, серия, описание
-- Список глав с длительностью
-- Закладки — просмотр и удаление
-- Прогресс прослушивания с возможностью продолжить
-- Для электронных книг: встроенный читатель и скачивание файла
+### Audiobookshelf connection
 
-### Воспроизведение
+- Connect to any Audiobookshelf server by URL.
+- Sign in with a username and password or an API key.
+- Support for multiple book libraries on one server.
+- Listening and reading progress synchronized with the server.
 
-- Полнофункциональный аудиоплеер
-- Управление: воспроизведение, пауза, перемотка, скорость
-- Режим прогресса: по книге или по главе
-- Переход по главам
-- Регулировка громкости
-- Поток HLS или воспроизведение исходных файлов
-- Очередь воспроизведения для серий и коллекций
+### Library and discovery
 
-### Скорость воспроизведения
+- Cover-first home page with **Continue Listening** and **Recently Added**.
+- Infinite library grid that loads 50 books per page.
+- Full-library search merged with local results across books, authors, series, and narrators.
+- Series, collections, authors, and narrators with server-backed counts and detail pages.
+- Configurable grid density.
 
-- Выбор скорости: 0.5x, 0.75x, 1x, 1.2x, 1.25x, 1.5x, 1.75x, 2x
-- Сохранение предпочтительной скорости по умолчанию
-- Быстрое переключение из плеера
+### Book details and playback
 
-### Серии
+- Cover, author, narrator, series, description, tags, chapters, and bookmarks.
+- Resume from Audiobookshelf progress, including cross-device updates.
+- HLS streaming or direct playback of source audio files.
+- Play/pause, seek, chapter navigation, volume control, playback speed from 0.5x to 2x, and progress display by book or chapter.
+- Playback queue for series and collections.
+- Bookmark creation and management.
 
-- Просмотр всех серий библиотеки
-- Страница серии с книгами в правильном порядке
-- Навигация между книгами серии
+### EPUB reader
 
-### Коллекции
+- Built-in EPUB reading.
+- Nested table of contents with navigation to sections and anchors.
+- Section navigation with buttons and the left/right arrow keys.
+- Embedded EPUB images, including URL-encoded paths and illustrations.
+- Reading position stored locally and synchronized with Audiobookshelf using `ebookLocation` and `ebookProgress`; the newest update wins across devices.
 
-- Просмотр коллекций с сервера
-- Страница коллекции с книгами
-- Навигация по вложенным коллекциям
+### Statistics
 
-### Авторы
+- Listening time, books finished, active days, and recent sessions.
+- Week, month, and year views.
+- Year-in-review collage, listening heatmap, top author/narrator/genre, and detailed session history.
 
-- Список всех авторов
-- Страница автора с его книгами
-- Переход к книгам автора
+### Lyrics
 
-### Чтецы
+- Lyrics in the collapsible right sidebar.
+- Supports LRC, JSON, and TXT files, including drag-and-drop.
+- Highlights the current line by timestamp, auto-scrolls, and seeks on click.
+- Save lyrics as JSON to a configured folder.
+- Automatic EPUB text extraction and audio synchronization are not implemented yet.
 
-- Список всех чтецов
-- Страница чтеца с озвученными книгами
-- Фильтрация книг по чтецу
+### Interface
 
-### Поиск
+- Two complete designs: **Obsidian** (default) and **Grimoire**.
+- Dark, light, and system themes.
+- English and Russian localization with live language switching.
+- Collapsible right sidebar with Chapters and Lyrics tabs.
+- Configurable grid density and lyrics folder.
 
-- Поиск по загруженным книгам, сериям, авторам и чтецам
-- Мгновенные результаты
-- Переход к найденным элементам
+## Desktop integration
 
-### Статистика
+- Sleep timer with 5, 10, 15, 30, 45, and 60 minute presets, or end of the current chapter.
+- System tray icon with Show, Play/Pause, Next chapter, Previous chapter, and Quit actions.
+- Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.
+- Global media keys for Play/Pause, Next, and Previous where the desktop environment allows registering them.
+- Native window controls and persistent playback settings.
 
-- Общее время прослушивания
-- Количество прослушанных книг
-- История сессий прослушивания
-- Детализация по книгам
+![Sleep timer menu in the player](docs/screenshots/sleep-timer.png)
 
-### Встроенный читатель EPUB
+## Auto-updates
 
-- Чтение электронных книг формата EPUB
-- Навигация по секциям книги кнопками и стрелками ← / →
-- Встраивание изображений из EPUB
-- Навигация по оглавлению и сохранение прогресса чтения (локально и с синхронизацией в Audiobookshelf)
+Packaged builds check GitHub Releases for updates through `electron-updater`, download newer versions in the background, and install them when the app exits. The update check is disabled in development builds.
 
-### Тексты песен (Lyrics)
+For auto-updates to work:
 
-- Отображение текстов в правой боковой панели
-- Подсветка текущей строки при воспроизведении по временным меткам файла
-- Автопрокрутка к активной строке
-- Переход к строке по клику
-- Поддержка форматов: LRC, JSON, TXT (перетаскивание файлов)
-- Сохранение текста в JSON в выбранную папку
-- Приоритет: при воспроизведении — текст играющей книги, при паузе — текст открытой книги
-- Автоматическое извлечение текста из EPUB и синхронизация с аудио пока не реализованы
+- The GitHub repository and release assets must be reachable by the installed app. For a private repository, use an accessible update feed or make the releases public.
+- The `version` in `package.json` must be higher than the installed version. Release tags follow the Alpha naming convention, but the updater compares the app version from `package.json` with the version in `latest.yml`.
+- macOS auto-updates require a signed and notarized application.
+- Windows and macOS builds are currently unsigned; the operating system may show a warning during manual installation.
 
-### Правая боковая панель
+## Tech stack
 
-- Вкладки: Главы, Тексты
-- Сворачиваемая/разворачиваемая
-- Адаптивная ширина
-- Переключение между вкладками
+- **Electron** — desktop runtime
+- **React 18** — user interface
+- **TypeScript** — type safety
+- **electron-vite** — development and build tooling
+- **HLS.js** — streaming playback
+- **epubjs** — EPUB parsing and rendering
+- **Framer Motion** — interface animations
+- **i18next** — localization
+- **electron-store** — local settings
+- **electron-updater** — automatic updates
+- **Playwright** — Electron E2E tests
+- **Vitest** — unit and integration tests
+- **Audiobookshelf API** — backend integration
 
-### Дизайн интерфейса
+## Getting started
 
-#### Obsidian (по умолчанию)
-
-- Современный минималистичный дизайн в духе Spotify
-- Тёмная тема с акцентами
-- Плавные анимации переходов
-
-#### Grimoire (Книга заклинаний)
-
-- Альтернативный дизайн под старину
-- Декоративные элементы: корешок, орнаменты, ленты
-- Шрифты в стиле старопечатных книг
-- Анимированные переходы страниц
-
-### Десктопные возможности
-
-- Таймер сна: 5/10/15/30/45/60 минут или до конца текущей главы
-- Значок в системном трее, сворачивание окна в трей и управление воспроизведением из трея
-- Глобальные медиаклавиши: воспроизведение/пауза, следующая и предыдущая глава
-- Автообновление через GitHub Releases (`electron-updater`)
-
-> Для автообновления репозиторий и релизы должны быть доступны приложению, а `version` в `package.json` должна увеличиваться при каждом новом релизе. Автообновление для macOS требует подписи приложения.
-
-### Настройки
-
-- **Сервер**: адрес, пользователь, смена сервера
-- **Аудио**: громкость, скорость по умолчанию
-- **Плеер**: режим прогресса (книга/глава)
-- **Интерфейс**: дизайн (Obsidian/Grimoire), тема (тёмная/светлая/системная), плотность сетки, язык
-- **Тексты песен**: папка с текстами
-- **Аккаунт**: отключение от сервера
-
-### Локализация
-
-- Английский язык
-- Русский язык
-- Переключение в настройках на лету
-
-### Горячие клавиши
-
-- **← / →** — навигация по секциям в читателе EPUB
-- **Media Play/Pause, Media Next, Media Previous** — глобальные медиаклавиши
-
-## Технологии
-
-- **Electron** — десктопное приложение
-- **React 18** — пользовательский интерфейс
-- **TypeScript** — типизация
-- **electron-vite** — сборка
-- **HLS.js** — потоковое воспроизведение
-- **epubjs** — чтение EPUB
-- **Framer Motion** — анимации
-- **i18next** — локализация
-- **electron-store** — хранение настроек
-- **electron-updater** — автообновление
-- **Playwright** — Electron E2E-тесты
-- **Audiobookshelf API** — бэкенд
-
-## Установка и запуск
-
-### Требования
+### Requirements
 
 - Node.js 18+
 - npm
-- Работающий сервер Audiobookshelf
+- A working Audiobookshelf server
 
-### Разработка
+### Development
 
 ```bash
-# Клонирование
+# Clone the repository
 git clone https://github.com/anryru/bookify.git
 cd bookify
 
-# Установка зависимостей
+# Install dependencies
 npm install
 
-# Запуск в режиме разработки
+# Start the app in development mode
 npm run dev
 ```
 
-### Сборка
+### Build
 
 ```bash
-# Сборка приложения
+# Build the application
 npm run build
 
-# Проверка типов
+# Type-check both TypeScript projects
 npm run typecheck
 
-# Создание установочного пакета
+# Build installers for the current platform
 npm run dist
 ```
 
-### Тестирование
+## Testing
 
 ```bash
-# Модульные тесты (без сети)
+# Unit tests — no network required
 npm test
 
-# Интеграционные проверки с реальным Audiobookshelf
+# Integration tests against a real Audiobookshelf server
 npm run test:integration
 
-# Electron E2E-проверки с реальным Audiobookshelf
+# Electron E2E tests against a real Audiobookshelf server
 npm run test:e2e
 ```
 
-Для интеграционных тестов задаются `BOOKIFY_INTEGRATION_SERVER_URL`, `BOOKIFY_INTEGRATION_TOKEN` и `BOOKIFY_INTEGRATION_ITEM_ID`. Для E2E-тестов — `BOOKIFY_E2E_SERVER_URL`, `BOOKIFY_E2E_TOKEN`, `BOOKIFY_E2E_SEARCH_QUERY`, `BOOKIFY_E2E_EXPECTED_TITLE` и необязательный `BOOKIFY_E2E_ITEM_ID`. Тесты, изменяющие прогресс, требуют книгу без существующего прогресса и удаляют созданный прогресс после завершения.
+Integration tests use:
 
-## Структура проекта
+- `BOOKIFY_INTEGRATION_SERVER_URL`
+- `BOOKIFY_INTEGRATION_TOKEN`
+- `BOOKIFY_INTEGRATION_ITEM_ID`
 
-```
+E2E tests use:
+
+- `BOOKIFY_E2E_SERVER_URL`
+- `BOOKIFY_E2E_TOKEN`
+- `BOOKIFY_E2E_SEARCH_QUERY`
+- `BOOKIFY_E2E_EXPECTED_TITLE`
+- Optional: `BOOKIFY_E2E_ITEM_ID` for the pause/resume and cross-device progress scenario.
+
+Tests that modify progress require an unstarted book and remove the progress they create when they finish. The integration and E2E suites are intentionally excluded from the default `npm test` run.
+
+## Project structure
+
+```text
 bookify/
 ├── src/
-│   ├── main/                  # Electron main процесс
-│   │   ├── index.ts           # Точка входа
-│   │   ├── ipc-handlers.ts    # IPC обработчики
-│   │   └── store.ts           # Настройки electron-store
-│   ├── preload/               # Preload-мост
-│   ├── shared/                # Типы и значения по умолчанию для настроек
-│   └── renderer/              # React приложение
-│       ├── components/        # Компоненты UI
+│   ├── main/                  # Electron main process
+│   │   ├── index.ts           # Entry point and window lifecycle
+│   │   ├── desktop.ts         # Tray, media keys, desktop integration
+│   │   ├── updater.ts         # Auto-update setup
+│   │   ├── ipc-handlers.ts    # IPC handlers
+│   │   └── store.ts           # electron-store settings
+│   ├── preload/               # Preload bridge
+│   ├── shared/                # Shared settings types and defaults
+│   └── renderer/              # React application
+│       ├── components/        # UI components
 │       │   ├── Auth/
 │       │   ├── Book/
-│       │   ├── Layout/        # Макет, сайдбары, главы, тексты
+│       │   ├── Layout/        # Layout, sidebars, chapters, lyrics
 │       │   ├── Player/
-│       │   ├── Reader/        # EPUB-читатель
+│       │   ├── Reader/        # EPUB reader
 │       │   ├── Settings/
 │       │   ├── Stats/
 │       │   └── ...
-│       ├── context/           # React контексты
-│       ├── i18n/              # Локализация
-│       ├── services/          # API клиент, аудиодвижок, прогресс
-│       ├── theme/             # Темы оформления
-│       │   └── book/          # Grimoire тема
-│       ├── types/             # TypeScript типы
+│       ├── context/           # React contexts
+│       ├── i18n/              # Localization
+│       ├── services/          # API client, audio engine, progress
+│       ├── theme/             # Theme system
+│       │   └── book/          # Grimoire design
+│       ├── types/             # TypeScript types
 │       └── utils/
-├── assets/                    # Иконки приложения
-├── .github/workflows/         # Сборка релизов
+├── tests/
+│   ├── unit/                  # Vitest unit tests
+│   ├── integration/           # Real-server integration tests
+│   └── e2e/                   # Playwright Electron tests
+├── docs/screenshots/          # README screenshots
+├── assets/                    # Application icons
+├── .github/workflows/         # Release workflow
 ├── electron.vite.config.ts
 ├── electron-builder.yml
 ├── package.json
-└── README.md
+├── README.md
+└── README.ru.md
 ```
 
-## Конфигурация
+## Configuration
 
-- Настройки интерфейса и плеера хранятся в локальном хранилище Electron (electron-store).
-- Данные авторизации (URL сервера, токен, пользователь) хранятся в `localStorage` приложения.
-- Настройки включают громкость, скорость по умолчанию, режим прогресса, тему, дизайн, язык, плотность сетки и путь к папке с текстами песен.
+- Interface and player settings are stored in the Electron user data directory with `electron-store`.
+- The server URL, token, and basic user information are stored in the application's `localStorage`.
+- Stored settings include volume, default playback speed, progress mode, theme, design, language, grid density, and the lyrics folder.
 
-## Лицензия
+## Known limitations
 
-GPL-3.0. См. [LICENSE](LICENSE).
+- Automatic extraction of EPUB text and audio-targeted lyric synchronization are not implemented.
+- Auto-updates require an accessible release feed and an increasing application version.
+- macOS auto-updates require a signed application.
+- Release builds are currently unsigned; Windows SmartScreen and macOS Gatekeeper may show warnings on first launch.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).

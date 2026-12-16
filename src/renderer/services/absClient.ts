@@ -284,7 +284,12 @@ export class ABSClient {
 
   async updateProgress(
     libraryItemId: string,
-    data: { currentTime: number; duration: number }
+    data: {
+      currentTime?: number;
+      duration?: number;
+      ebookLocation?: string;
+      ebookProgress?: number;
+    }
   ): Promise<void> {
     await this.requestVoid(`/api/me/progress/${libraryItemId}`, {
       method: 'PATCH',

@@ -119,6 +119,8 @@ export interface MediaProgress {
   hideFromContinueListening: boolean;
   lastUpdate: number;
   startedAt: number;
+  ebookLocation?: string | null;
+  ebookProgress?: number;
   finishedAt?: number | null;
 }
 

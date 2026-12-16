@@ -1,11 +1,145 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import ePub from 'epubjs';
+import type { MediaProgress } from '../../types/abs';
 
 interface EpubReaderProps {
   itemId: string;
   onClose?: () => void;
+}
+
+interface EpubTocEntry {
+  label: string;
+  index: number;
+  fragment: string;
+  subitems: EpubTocEntry[];
+}
+
+interface EpubReadingProgress {
+  section: number;
+  scrollTop: number;
+  updatedAt: number;
+}
+
+const EPUB_PROGRESS_STORAGE_PREFIX = 'bookify_epub_progress_';
+
+function loadReadingProgress(itemId: string): EpubReadingProgress | null {
+  try {
+    const raw = localStorage.getItem(`${EPUB_PROGRESS_STORAGE_PREFIX}${itemId}`);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.section !== 'number' || typeof parsed.scrollTop !== 'number') {
+      return null;
+    }
+
+    return {
+      section: parsed.section,
+      scrollTop: parsed.scrollTop,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveReadingProgress(itemId: string, progress: EpubReadingProgress): void {
+  try {
+    localStorage.setItem(
+      `${EPUB_PROGRESS_STORAGE_PREFIX}${itemId}`,
+      JSON.stringify(progress)
+    );
+  } catch {
+    // Reading can continue if local persistence is unavailable.
+  }
+}
+
+function mapTocEntries(
+  items: any,
+  book: any,
+  sectionIndexByPath: Map<string, number>,
+  sectionIndexByFileName: Map<string, number>
+): EpubTocEntry[] {
+  if (!Array.isArray(items)) return [];
+
+  const navBase = book.packaging?.navPath ?? book.packaging?.ncxPath ?? '';
+
+  const resolveIndex = (href: string): number => {
+    if (!href) return -1;
+
+    const candidates = [
+      navBase ? resolveEpubReference(navBase, href) : normalizeEpubPath(href),
+      normalizeEpubPath(href),
+    ];
+
+    for (const candidate of candidates) {
+      const index = sectionIndexByPath.get(
+        normalizeEpubPath(splitFragment(candidate).path)
+      );
+      if (index !== undefined) return index;
+    }
+
+    const fileName = normalizeEpubPath(splitFragment(href).path).split('/').pop() ?? '';
+    return fileName ? sectionIndexByFileName.get(fileName) ?? -1 : -1;
+  };
+
+  const entries: EpubTocEntry[] = [];
+  for (const item of items) {
+    const label = String(item?.label ?? '').replace(/\s+/g, ' ').trim();
+    const index = resolveIndex(typeof item?.href === 'string' ? item.href : '');
+    const subitems = mapTocEntries(
+      item?.subitems,
+      book,
+      sectionIndexByPath,
+      sectionIndexByFileName
+    );
+
+    if (!label && subitems.length === 0) continue;
+    if (index < 0 && subitems.length === 0) continue;
+
+    const rawHref = typeof item?.href === 'string' ? item.href : '';
+    const fragment = rawHref
+      ? safeDecodePath(splitFragment(rawHref).fragment.replace(/^#/, ''))
+      : '';
+
+    entries.push({ label, index, fragment, subitems });
+  }
+
+  return entries;
+}
+
+function resolveServerProgressSection(
+  progress: MediaProgress,
+  book: any,
+  hrefs: string[],
+  sectionIndexByPath: Map<string, number>,
+  sectionCfis: string[]
+): number {
+  if (progress.ebookLocation) {
+    try {
+      const section = book.spine?.get?.(progress.ebookLocation);
+      if (section?.href) {
+        const index = sectionIndexByPath.get(normalizeEpubPath(splitFragment(section.href).path));
+        if (index !== undefined) return index;
+      }
+    } catch {
+      // Invalid or unsupported CFI.
+    }
+
+    const cfiIndex = sectionCfis.indexOf(progress.ebookLocation);
+    if (cfiIndex >= 0) return cfiIndex;
+  }
+
+  if (typeof progress.ebookProgress === 'number' && hrefs.length > 0) {
+    return Math.min(
+      hrefs.length - 1,
+      Math.max(0, Math.floor(progress.ebookProgress * hrefs.length))
+    );
+  }
+
+  return -1;
 }
 
 function safeDecodePath(value: string): string {
@@ -63,11 +197,56 @@ function resolveEpubReference(sectionHref: string, reference: string): string {
 
 export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   const { client } = useAuth();
+  const { t } = useTranslation();
   const theme = useTheme();
   const bookRef = useRef<any>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const sectionCfisRef = useRef<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readerHtml, setReaderHtml] = useState<string | null>(null);
+  const [tocEntries, setTocEntries] = useState<EpubTocEntry[]>([]);
+  const [tocOpen, setTocOpen] = useState(false);
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || data.type !== 'bookify-epub-progress' || data.itemId !== itemId) {
+        return;
+      }
+
+      const section = Number(data.section);
+      const scrollTop = Number(data.scrollTop);
+      if (!Number.isInteger(section) || section < 0) return;
+
+      const safeScrollTop = Number.isFinite(scrollTop) ? Math.max(0, scrollTop) : 0;
+      saveReadingProgress(itemId, {
+        section,
+        scrollTop: safeScrollTop,
+        updatedAt: Date.now(),
+      });
+
+      const cfi = sectionCfisRef.current[section];
+      const rawProgress = Number(data.progress);
+      const ebookProgress = Number.isFinite(rawProgress)
+        ? Math.min(1, Math.max(0, rawProgress))
+        : undefined;
+
+      if (client && typeof client.updateProgress === 'function' && (cfi || ebookProgress !== undefined)) {
+        void Promise.resolve(
+          client.updateProgress(itemId, {
+            ...(cfi ? { ebookLocation: cfi } : {}),
+            ...(ebookProgress !== undefined ? { ebookProgress } : {}),
+          })
+        ).catch(() => {
+          // Reading can continue if server synchronization fails.
+        });
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [client, itemId]);
 
   useEffect(() => {
     if (!client) {
@@ -78,6 +257,9 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
     const c = client;
     let cancelled = false;
+    setTocEntries([]);
+    setTocOpen(false);
+    sectionCfisRef.current = [];
 
     async function loadBook() {
       try {
@@ -114,8 +296,27 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         await book.open(buffer, 'binary');
         bookRef.current = book;
 
+        if (book.ready && typeof book.ready.then === 'function') {
+          try {
+            await book.ready;
+          } catch {
+            // The spine can still be usable without a resolved ready promise.
+          }
+        }
+
         const hrefs: string[] = [];
         book.spine.each((item: any) => hrefs.push(item.href));
+
+        const sectionIndexByPath = new Map<string, number>();
+        const sectionIndexByFileName = new Map<string, number>();
+        hrefs.forEach((href, index) => {
+          const path = normalizeEpubPath(splitFragment(href).path);
+          sectionIndexByPath.set(path, index);
+          const fileName = path.split('/').pop() ?? '';
+          if (fileName && !sectionIndexByFileName.has(fileName)) {
+            sectionIndexByFileName.set(fileName, index);
+          }
+        });
 
         // Build a map of all image resources in the EPUB as data URLs.
         // Paths are normalized and resolved relative to the section that references them.
@@ -157,10 +358,23 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
         // Render all sections to HTML strings
         const sectionHTMLs: string[] = [];
+        const sectionCfis: string[] = [];
         for (const href of hrefs) {
           try {
             const section = book.spine.get(href);
             const content = await section.load(book.load.bind(book));
+
+            let sectionCfi = '';
+            try {
+              if (typeof section.cfiFromElement === 'function' && section.document?.body) {
+                sectionCfi = section.cfiFromElement(section.document.body);
+              } else if (typeof section.cfiBase === 'string') {
+                sectionCfi = section.cfiBase;
+              }
+            } catch {
+              sectionCfi = '';
+            }
+            sectionCfis.push(sectionCfi);
 
             // Get the raw HTML content from the section
             let htmlStr = '';
@@ -203,8 +417,64 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           } catch (err) {
             console.error('Error rendering section:', href, err);
             sectionHTMLs.push('');
+            sectionCfis.push('');
           }
         }
+
+        if (cancelled) return;
+
+        if (book.loaded?.navigation) {
+          try {
+            await book.loaded.navigation;
+          } catch {
+            // Table of contents is optional.
+          }
+        }
+
+        const rawToc = Array.isArray(book.navigation?.toc) ? book.navigation.toc : [];
+        const toc = mapTocEntries(rawToc, book, sectionIndexByPath, sectionIndexByFileName);
+        if (!cancelled) {
+          setTocEntries(toc);
+        }
+
+        const localProgress = loadReadingProgress(itemId);
+        let initialSection = localProgress?.section ?? 0;
+        let initialScrollTop = localProgress?.scrollTop ?? 0;
+
+        let serverProgress: MediaProgress | null = null;
+        if (typeof c.getProgress === 'function') {
+          try {
+            serverProgress = await c.getProgress(itemId);
+          } catch {
+            serverProgress = null;
+          }
+        }
+
+        if (
+          serverProgress
+          && (serverProgress.ebookLocation || typeof serverProgress.ebookProgress === 'number')
+        ) {
+          const serverIsNewer = !localProgress
+            || (serverProgress.lastUpdate ?? 0) > (localProgress.updatedAt ?? 0);
+
+          if (serverIsNewer) {
+            const serverSection = resolveServerProgressSection(
+              serverProgress,
+              book,
+              hrefs,
+              sectionIndexByPath,
+              sectionCfis
+            );
+            if (serverSection >= 0) {
+              initialSection = serverSection;
+              initialScrollTop = 0;
+            }
+          }
+        }
+
+        initialSection = Math.min(Math.max(0, initialSection), Math.max(0, hrefs.length - 1));
+        initialScrollTop = Math.max(0, Number(initialScrollTop) || 0);
+        sectionCfisRef.current = sectionCfis;
 
         if (cancelled) return;
 
@@ -264,11 +534,16 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 <script>
 var sections = ${sectionsJSON};
 var hrefMap = ${hrefMapJSON};
+var itemId = ${JSON.stringify(itemId)};
+var initialSection = ${JSON.stringify(initialSection)};
+var initialScrollTop = ${JSON.stringify(initialScrollTop)};
 var current = 0;
+var progressInitialized = false;
+var scrollReportTimer = null;
 var viewer = document.getElementById('viewer');
 var pageInfo = document.getElementById('pageInfo');
 
-function showSection(idx) {
+function showSection(idx, fragment) {
   if (idx < 0 || idx >= sections.length) return;
   current = idx;
   viewer.innerHTML = '<div class="section">' + sections[idx] + '</div>';
@@ -276,6 +551,32 @@ function showSection(idx) {
   pageInfo.textContent = (idx + 1) + ' / ' + sections.length;
   // Re-attach link handlers after content change
   attachLinkHandlers();
+  if (fragment) {
+    var target = document.getElementById(fragment);
+    if (target && viewer.contains(target)) {
+      var targetRect = target.getBoundingClientRect();
+      var viewerRect = viewer.getBoundingClientRect();
+      viewer.scrollTop += targetRect.top - viewerRect.top;
+    }
+  }
+  if (progressInitialized) reportProgress();
+}
+
+function reportProgress() {
+  if (!progressInitialized) return;
+  var scrollable = viewer.scrollHeight - viewer.clientHeight;
+  var within = scrollable > 0 ? viewer.scrollTop / scrollable : 0;
+  if (!isFinite(within)) within = 0;
+  within = Math.max(0, Math.min(1, within));
+  var progress = sections.length ? (current + within) / sections.length : 0;
+  if (!isFinite(progress)) progress = 0;
+  window.parent.postMessage({
+    type: 'bookify-epub-progress',
+    itemId: itemId,
+    section: current,
+    scrollTop: viewer.scrollTop,
+    progress: Math.max(0, Math.min(1, progress))
+  }, '*');
 }
 
 function resolveHref(href) {
@@ -305,12 +606,29 @@ function attachLinkHandlers() {
       var idx = resolveHref(href);
       if (idx >= 0) {
         e.preventDefault();
-        showSection(idx);
+        var hashIndex = href.indexOf('#');
+        var fragment = hashIndex >= 0 ? href.slice(hashIndex + 1) : '';
+        showSection(idx, fragment);
       }
       // If not found, let it do nothing (broken link)
     });
   });
 }
+
+window.addEventListener('message', function(event) {
+  var data = event.data;
+  if (!data || data.type !== 'bookify-epub-show-section') return;
+  var idx = Number(data.index);
+  if (Number.isInteger(idx)) {
+    showSection(idx, typeof data.fragment === 'string' ? data.fragment : '');
+  }
+});
+
+viewer.addEventListener('scroll', function() {
+  if (!progressInitialized) return;
+  clearTimeout(scrollReportTimer);
+  scrollReportTimer = setTimeout(reportProgress, 200);
+});
 
 document.getElementById('prevBtn').addEventListener('click', function() { showSection(current - 1); });
 document.getElementById('nextBtn').addEventListener('click', function() { showSection(current + 1); });
@@ -321,7 +639,9 @@ document.addEventListener('keydown', function(e) {
 
 document.getElementById('loading').style.display = 'none';
 document.getElementById('app').style.display = 'flex';
-showSection(0);
+showSection(initialSection);
+viewer.scrollTop = initialScrollTop;
+progressInitialized = true;
 </script>
 </body>
 </html>`;
@@ -341,6 +661,59 @@ showSection(0);
       if (bookRef.current) bookRef.current.destroy();
     };
   }, [client, itemId]);
+
+  const handleTocSelect = (index: number, fragment: string) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'bookify-epub-show-section', index, fragment },
+      '*'
+    );
+    setTocOpen(false);
+  };
+
+  const renderTocEntries = (entries: EpubTocEntry[], depth = 0): ReactNode => (
+    <>
+      {entries.map((entry, index) => (
+        <div
+          key={`${depth}-${index}-${entry.label}`}
+          style={{ paddingLeft: depth * 12 }}
+        >
+          {entry.index >= 0 ? (
+            <button
+              type="button"
+              onClick={() => handleTocSelect(entry.index, entry.fragment)}
+              style={{
+                display: 'block',
+                width: '100%',
+                padding: '6px 12px',
+                border: 'none',
+                background: 'transparent',
+                color: theme.colors.textSecondary,
+                fontFamily: theme.fonts.family,
+                fontSize: theme.fonts.sizeSm,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              {entry.label}
+            </button>
+          ) : (
+            <div
+              style={{
+                padding: '6px 12px',
+                color: theme.colors.textMuted,
+                fontFamily: theme.fonts.family,
+                fontSize: theme.fonts.sizeSm,
+                fontWeight: 600,
+              }}
+            >
+              {entry.label}
+            </div>
+          )}
+          {entry.subitems.length > 0 && renderTocEntries(entry.subitems, depth + 1)}
+        </div>
+      ))}
+    </>
+  );
 
   if (error) {
     return (
@@ -378,11 +751,94 @@ showSection(0);
       )}
       {readerHtml && (
         <iframe
+          ref={iframeRef}
           srcDoc={readerHtml}
           style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
           sandbox="allow-scripts"
           title="E-book Reader"
         />
+      )}
+      {readerHtml && tocEntries.length > 0 && (
+        <button
+          type="button"
+          aria-label={t('book.toc')}
+          title={t('book.toc')}
+          onClick={() => setTocOpen((open) => !open)}
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            zIndex: 10,
+            width: 36,
+            height: 32,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: `1px solid ${theme.colors.border}`,
+            borderRadius: theme.radius.sm,
+            backgroundColor: theme.colors.bgSurface,
+            color: theme.colors.textSecondary,
+            cursor: 'pointer',
+            fontSize: 16,
+          }}
+        >
+          ☰
+        </button>
+      )}
+      {readerHtml && tocOpen && (
+        <div
+          role="dialog"
+          aria-label={t('book.toc')}
+          style={{
+            position: 'absolute',
+            top: 48,
+            left: 8,
+            zIndex: 11,
+            width: 300,
+            maxHeight: 'calc(100% - 64px)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            border: `1px solid ${theme.colors.border}`,
+            borderRadius: theme.radius.md,
+            backgroundColor: theme.colors.bgSurface,
+            color: theme.colors.textSecondary,
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '8px 12px',
+              borderBottom: `1px solid ${theme.colors.border}`,
+              fontFamily: theme.fonts.family,
+              fontSize: theme.fonts.sizeSm,
+              fontWeight: 600,
+            }}
+          >
+            <span>{t('book.toc')}</span>
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              onClick={() => setTocOpen(false)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: theme.colors.textSecondary,
+                cursor: 'pointer',
+                fontSize: 16,
+              }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ overflowY: 'auto', padding: '8px 0' }}>
+            {renderTocEntries(tocEntries)}
+          </div>
+        </div>
       )}
     </div>
   );

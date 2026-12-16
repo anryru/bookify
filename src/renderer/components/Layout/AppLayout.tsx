@@ -21,10 +21,8 @@ export default function AppLayout({ activeView, onNavigate, children, playerBar,
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
 
   const toggleSidebar = useCallback(() => {
-    const next = !rightSidebarOpen;
-    setRightSidebarOpen(next);
-    window.electron?.resize(next ? 400 : -400);
-  }, [rightSidebarOpen]);
+    setRightSidebarOpen((prev) => !prev);
+  }, []);
 
   return (
     <div style={{

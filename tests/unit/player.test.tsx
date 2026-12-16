@@ -278,6 +278,26 @@ describe('player sessions and resume', () => {
     expect(state.engines[0].seek).toHaveBeenCalledWith(15);
   });
 
+  it('passes the auth token to the HLS engine separately from the stream URL', async () => {
+    const book = makeBook();
+    const streamUrl = 'http://abs.test/hls/book-1/index.m3u8';
+    state.client.playItem.mockResolvedValue(
+      makePlayResponse({ streamUrl, audioTracks: [] })
+    );
+
+    const { getPlayer } = renderPlayer();
+    await flushPromises();
+
+    await act(async () => {
+      await getPlayer().playBook(book);
+    });
+
+    expect(state.engines[0].loadStream).toHaveBeenCalledWith(
+      streamUrl,
+      'test-token'
+    );
+  });
+
   it('resumes an HLS stream from fresh server progress', async () => {
     const book = makeBook(10);
     state.client.getProgress.mockResolvedValue(makeProgress(30));

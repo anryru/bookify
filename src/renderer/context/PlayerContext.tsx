@@ -188,7 +188,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const known = lastKnownServerProgressRef.current;
         const isNewer = !known
           || known.bookId !== bookId
-          || progress.lastUpdate > known.lastUpdate;
+          || (
+            progress.lastUpdate > known.lastUpdate
+            && progress.currentTime !== known.currentTime
+          );
 
         lastKnownServerProgressRef.current = {
           bookId,

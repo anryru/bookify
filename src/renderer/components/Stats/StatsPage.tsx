@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
@@ -810,7 +810,10 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
   const CELL = 13;
   const GAP = 2;
 
-  if (data.length === 0) return null;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const userScrolledRef = useRef(false);
+  const lastAutoScrollAtRef = useRef(0);
+  const lastAutoScrollLeftRef = useRef(0);
 
   // Detect year from the most common year in first 7 entries
   const yearCounts = new Map<number, number>();
@@ -880,6 +883,61 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
     }
   });
 
+  const scrollToCurrentWeek = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || userScrolledRef.current) return;
+
+    const today = new Date();
+    const dayIndex = Math.floor(
+      (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(year, 0, 1)) / 86400000
+    );
+    const currentWeek = Math.max(
+      0,
+      Math.min(weeks.length - 1, Math.floor((padCount + dayIndex) / 7))
+    );
+    const weekWidth = CELL + GAP;
+    const target = currentWeek * weekWidth + CELL / 2 - el.clientWidth / 2;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+
+    el.scrollLeft = Math.max(0, Math.min(maxScroll, target));
+    lastAutoScrollAtRef.current = Date.now();
+    lastAutoScrollLeftRef.current = el.scrollLeft;
+  }, [year, padCount, weeks.length]);
+
+  useLayoutEffect(() => {
+    scrollToCurrentWeek();
+  }, [scrollToCurrentWeek]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const onResize = () => {
+      if (!userScrolledRef.current) scrollToCurrentWeek();
+    };
+
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [scrollToCurrentWeek]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    // Ignore the scroll event triggered by our own auto-scroll.
+    if (Date.now() - lastAutoScrollAtRef.current < 200) return;
+    if (Math.abs(el.scrollLeft - lastAutoScrollLeftRef.current) > 2) {
+      userScrolledRef.current = true;
+    }
+  };
+
+  if (data.length === 0) return null;
+
   return (
     <div>
       <div style={{ fontSize: 12, color: theme.colors.textMuted, marginBottom: 8 }}>
@@ -896,7 +954,7 @@ function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: 
           ))}
         </div>
 
-        <div style={{ overflowX: 'auto', flex: 1 }}>
+        <div ref={scrollRef} onScroll={handleScroll} style={{ overflowX: 'auto', flex: 1 }}>
           <div style={{ display: 'flex', gap: GAP, marginBottom: 2 }}>
             {monthLabelByWeek.map((label, i) => (
               <div key={i} style={{ width: CELL, fontSize: 9, color: theme.colors.textFaint, flexShrink: 0 }}>

@@ -17,11 +17,24 @@ export function PlayerBar() {
     currentBook, isPlaying, currentTime, duration, currentChapter,
     playbackRate, volume, progressMode, togglePlay, seek,
     nextChapter, prevChapter, setPlaybackRate, setVolume,
-    toggleProgressMode, bookmark,
+    toggleProgressMode, bookmark, sleepTimer, setSleepTimer,
   } = usePlayer();
 
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const speedMenuRef = useRef<HTMLDivElement>(null);
+  const [showSleepMenu, setShowSleepMenu] = useState(false);
+  const sleepMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showSleepMenu) return;
+    const handler = (e: MouseEvent) => {
+      if (sleepMenuRef.current && !sleepMenuRef.current.contains(e.target as Node)) {
+        setShowSleepMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [showSleepMenu]);
 
   useEffect(() => {
     if (!showSpeedMenu) return;
@@ -142,6 +155,52 @@ export function PlayerBar() {
           {progressMode === 'book' ? '📖' : '📑'}
         </button>
         <button style={SMALL_BUTTON_STYLE} onClick={() => bookmark(refreshBookmarks)} title={t('player.bookmark')}>🔖</button>
+        <div style={{ position: 'relative' }} ref={sleepMenuRef}>
+          <button
+            style={{
+              ...SMALL_BUTTON_STYLE,
+              color: sleepTimer ? theme.colors.accent : theme.colors.textMuted,
+            }}
+            onClick={() => setShowSleepMenu(!showSleepMenu)}
+            title={t('player.sleepTimer')}
+          >
+            ⏱
+          </button>
+          {showSleepMenu && (
+            <div style={{
+              position: 'absolute', bottom: '100%', right: 0, marginBottom: 8,
+              backgroundColor: theme.colors.bgOverlay, borderRadius: theme.radius.md,
+              padding: '4px 0', boxShadow: '0 4px 12px rgba(0,0,0,0.5)', zIndex: 200, minWidth: 140,
+            }}>
+              <button style={{
+                display: 'block', width: '100%', padding: '8px 16px',
+                backgroundColor: !sleepTimer ? theme.colors.accent : 'transparent',
+                color: !sleepTimer ? theme.colors.accentText : theme.colors.textPrimary,
+                border: 'none', fontSize: theme.fonts.sizeSm, cursor: 'pointer', textAlign: 'left',
+              }} onClick={() => { setSleepTimer?.(null); setShowSleepMenu(false); }}>
+                {t('player.sleepOff')}
+              </button>
+              {[5, 10, 15, 30, 45, 60].map((minutes) => (
+                <button key={minutes} style={{
+                  display: 'block', width: '100%', padding: '8px 16px',
+                  backgroundColor: sleepTimer?.mode === 'duration' && sleepTimer.minutes === minutes ? theme.colors.accent : 'transparent',
+                  color: sleepTimer?.mode === 'duration' && sleepTimer.minutes === minutes ? theme.colors.accentText : theme.colors.textPrimary,
+                  border: 'none', fontSize: theme.fonts.sizeSm, cursor: 'pointer', textAlign: 'left',
+                }} onClick={() => { setSleepTimer?.(minutes); setShowSleepMenu(false); }}>
+                  {t('player.sleepMinutes', { minutes })}
+                </button>
+              ))}
+              <button style={{
+                display: 'block', width: '100%', padding: '8px 16px',
+                backgroundColor: sleepTimer?.mode === 'chapter' ? theme.colors.accent : 'transparent',
+                color: sleepTimer?.mode === 'chapter' ? theme.colors.accentText : theme.colors.textPrimary,
+                border: 'none', fontSize: theme.fonts.sizeSm, cursor: 'pointer', textAlign: 'left',
+              }} onClick={() => { setSleepTimer?.('chapter'); setShowSleepMenu(false); }}>
+                {t('player.endOfChapter')}
+              </button>
+            </div>
+          )}
+        </div>
         <div style={{ position: 'relative' }} ref={speedMenuRef}>
           <button style={SMALL_BUTTON_STYLE} onClick={() => setShowSpeedMenu(!showSpeedMenu)} title={t('player.speed')}>
             {playbackRate}x

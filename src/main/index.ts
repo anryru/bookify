@@ -1,8 +1,22 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
+import {
+  createTray,
+  destroyDesktopResources,
+  isDesktopQuitting,
+  isTrayAvailable,
+  markDesktopQuitting,
+  registerMediaKeys,
+} from './desktop'
+import { checkForUpdates } from './updater'
 
 const FLUSH_TIMEOUT_MS = 3000
+
+if (process.env.BOOKIFY_E2E_USER_DATA) {
+  app.setPath('userData', process.env.BOOKIFY_E2E_USER_DATA)
+  app.setPath('sessionData', process.env.BOOKIFY_E2E_USER_DATA)
+}
 
 let mainWindow: BrowserWindow | null = null
 
@@ -22,6 +36,8 @@ function createWindow(): void {
   })
 
   mainWindow = win
+  createTray(win)
+  registerMediaKeys(win)
 
   let allowClose = false
   let quitPending = false
@@ -68,6 +84,12 @@ function createWindow(): void {
 
   win.on('close', (event) => {
     if (allowClose) return
+
+    if (isTrayAvailable() && !isDesktopQuitting() && !quitPending) {
+      event.preventDefault()
+      win.hide()
+      return
+    }
 
     event.preventDefault()
 
@@ -116,8 +138,14 @@ if (!hasSingleInstanceLock) {
   })
 
   app.whenReady().then(() => {
+    app.on('before-quit', () => {
+      markDesktopQuitting()
+      destroyDesktopResources()
+    })
+
     registerIpcHandlers()
     createWindow()
+    void checkForUpdates()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

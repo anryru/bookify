@@ -22,6 +22,11 @@ export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
 export const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2];
 
+export type SleepTimer =
+  | { mode: 'duration'; minutes: number; endsAt: number }
+  | { mode: 'chapter'; targetTime: number }
+  | null;
+
 interface FlushSessionOptions {
   savePendingOnFailure?: boolean;
   timeoutMs?: number;
@@ -62,6 +67,7 @@ interface PlayerState {
   queueActive: boolean;
   queueBookIds: string[];
   lyrics: LyricsData | null;
+  sleepTimer: SleepTimer;
 }
 
 interface PlayerContextType extends PlayerState {
@@ -81,6 +87,7 @@ interface PlayerContextType extends PlayerState {
   loadLyrics: (bookId: string) => Promise<void>;
   setCustomLyrics: (data: LyricsData | null, bookId?: string) => void;
   setViewedBook: (book: LibraryItem | null) => void;
+  setSleepTimer: (timer: number | 'chapter' | null) => void;
 }
 
 const PlayerContext = createContext<PlayerContextType | null>(null);
@@ -107,6 +114,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queueActive, setQueueActive] = useState(false);
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
   const [lyrics, setLyrics] = useState<LyricsData | null>(null);
+  const [sleepTimer, setSleepTimerState] = useState<SleepTimer>(null);
   const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
   const lyricsBookIdRef = useRef<string | 'dropped' | null>(null); // which book the current lyrics belong to, 'dropped' = drag-drop without book
   const hasDroppedLyricsRef = useRef(false); // true when lyrics were set via drag-and-drop
@@ -580,6 +588,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!c) {
         throw new Error('Not authenticated');
       }
+      if (currentBook?.id !== book.id) {
+        setSleepTimerState(null);
+      }
       const engine = getEngine();
 
       // If queue is active and this book is NOT in the queue, clear the queue
@@ -1031,6 +1042,76 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [currentChapter, seekToChapter]);
 
+  useEffect(() => {
+    const unsubscribe = window.electron?.onMediaKey?.((command) => {
+      if (command === 'play-pause') {
+        togglePlay();
+      } else if (command === 'next') {
+        nextChapter();
+      } else if (command === 'previous') {
+        prevChapter();
+      }
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, [togglePlay, nextChapter, prevChapter]);
+
+  const setSleepTimer = useCallback(
+    (timer: number | 'chapter' | null) => {
+      if (timer === null) {
+        setSleepTimerState(null);
+        return;
+      }
+
+      if (timer === 'chapter') {
+        const chapter = currentChapter ?? findChapter(currentTime);
+        const targetTime = chapter?.end ?? duration;
+        if (targetTime > 0) {
+          setSleepTimerState({ mode: 'chapter', targetTime });
+        }
+        return;
+      }
+
+      if (!Number.isFinite(timer) || timer <= 0) {
+        setSleepTimerState(null);
+        return;
+      }
+
+      setSleepTimerState({
+        mode: 'duration',
+        minutes: timer,
+        endsAt: Date.now() + timer * 60_000,
+      });
+    },
+    [currentChapter, currentTime, duration, findChapter]
+  );
+
+  useEffect(() => {
+    if (sleepTimer?.mode !== 'duration') return;
+
+    const remaining = Math.max(0, sleepTimer.endsAt - Date.now());
+    const timer = setTimeout(() => {
+      setSleepTimerState(null);
+      if (isPlayingRef.current) {
+        pause();
+      }
+    }, remaining);
+
+    return () => clearTimeout(timer);
+  }, [sleepTimer, pause]);
+
+  useEffect(() => {
+    if (sleepTimer?.mode !== 'chapter') return;
+    if (currentTime < sleepTimer.targetTime) return;
+
+    setSleepTimerState(null);
+    if (isPlayingRef.current) {
+      pause();
+    }
+  }, [currentTime, sleepTimer, pause]);
+
   const applyPlaybackRate = useCallback((rate: PlaybackRate) => {
     setPlaybackRate(rate);
     getEngine().setPlaybackRate(rate);
@@ -1094,6 +1175,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     queueActive,
     queueBookIds,
     lyrics,
+    sleepTimer,
     playBook,
     playQueue,
     togglePlay,
@@ -1109,6 +1191,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     bookmark,
     loadLyrics: loadLyricsCallback,
     setViewedBook,
+    setSleepTimer,
     setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
       const id = bookId ?? currentBookRef.current?.id;
       setLyrics(data);

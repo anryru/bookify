@@ -3,12 +3,18 @@ productName: Bookify
 directories:
   output: release
 
+publish:
+  provider: github
+  owner: anryru
+  repo: bookify
+
 win:
   target:
     - target: nsis
       arch:
         - x64
   icon: assets/icon.ico
+  artifactName: "Windows_${productName}.Setup.${version}.${ext}"
 
 nsis:
   oneClick: false
@@ -22,11 +28,16 @@ linux:
         - x64
   icon: assets/icon.png
   category: AudioVideo
+  artifactName: "Linux_${productName}-${version}.${ext}"
 
 mac:
   target:
     - target: dmg
       arch:
         - x64
+    - target: zip
+      arch:
+        - x64
   icon: assets/icon.icns
   category: public.app-category.music
+  artifactName: "macOS_${productName}-${version}.${ext}"

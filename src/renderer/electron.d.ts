@@ -27,6 +27,9 @@ declare global {
       resize: (deltaWidth: number) => Promise<void>;
       onBeforeQuit: (callback: () => void | Promise<void>) => () => void;
       confirmQuit: (result: { ok: boolean; error?: string }) => void;
+      onMediaKey: (
+        callback: (command: 'play-pause' | 'next' | 'previous') => void
+      ) => () => void;
     };
   }
 }

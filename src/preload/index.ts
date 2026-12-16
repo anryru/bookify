@@ -30,4 +30,13 @@ contextBridge.exposeInMainWorld('electron', {
   confirmQuit: (result: { ok: boolean; error?: string }) => {
     ipcRenderer.send('app:quit-ready', result);
   },
+  onMediaKey: (callback: (command: 'play-pause' | 'next' | 'previous') => void) => {
+    const listener = (_event: unknown, command: 'play-pause' | 'next' | 'previous') => {
+      callback(command);
+    };
+    ipcRenderer.on('media-key', listener);
+    return () => {
+      ipcRenderer.removeListener('media-key', listener);
+    };
+  },
 });

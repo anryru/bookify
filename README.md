@@ -22,7 +22,6 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 
 - [Features](#features)
 - [Desktop integration](#desktop-integration)
-- [Auto-updates](#auto-updates)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Testing](#testing)
@@ -37,7 +36,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 
 - Connect to any Audiobookshelf server by URL.
 - Sign in with a username and password or an API key.
-- Support for multiple book libraries on one server.
+- Books from every book library on the connected server are merged into one library view.
 - Listening and reading progress synchronized with the server.
 
 ### Library and discovery
@@ -60,7 +59,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 ### EPUB reader
 
 - Built-in EPUB reading.
-- Nested table of contents with navigation to sections and anchors.
+- Nested table of contents with navigation to chapters and notes.
 - Section navigation with buttons and the left/right arrow keys.
 - Embedded EPUB images, including URL-encoded paths and illustrations.
 - Reading position stored locally and synchronized with Audiobookshelf using `ebookLocation` and `ebookProgress`; the newest update wins across devices.
@@ -96,17 +95,6 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Native window controls and persistent playback settings.
 
 ![Sleep timer menu in the player](docs/screenshots/sleep-timer.png)
-
-## Auto-updates
-
-Packaged builds check GitHub Releases for updates through `electron-updater`, download newer versions in the background, and install them when the app exits. The update check is disabled in development builds.
-
-For auto-updates to work:
-
-- The GitHub repository and release assets must be reachable by the installed app. For a private repository, use an accessible update feed or make the releases public.
-- The `version` in `package.json` must be higher than the installed version. Release tags follow the Alpha naming convention, but the updater compares the app version from `package.json` with the version in `latest.yml`.
-- macOS auto-updates require a signed and notarized application.
-- Windows and macOS builds are currently unsigned; the operating system may show a warning during manual installation.
 
 ## Tech stack
 
@@ -241,8 +229,6 @@ bookify/
 ## Known limitations
 
 - Automatic extraction of EPUB text and audio-targeted lyric synchronization are not implemented.
-- Auto-updates require an accessible release feed and an increasing application version.
-- macOS auto-updates require a signed application.
 - Release builds are currently unsigned; Windows SmartScreen and macOS Gatekeeper may show warnings on first launch.
 
 ## License

@@ -8,6 +8,59 @@ interface EpubReaderProps {
   onClose?: () => void;
 }
 
+function safeDecodePath(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function splitFragment(reference: string): { path: string; fragment: string } {
+  const hashIndex = reference.indexOf('#');
+  if (hashIndex === -1) return { path: reference, fragment: '' };
+  return { path: reference.slice(0, hashIndex), fragment: reference.slice(hashIndex) };
+}
+
+function normalizeEpubPath(value: string): string {
+  const decoded = safeDecodePath(value).replace(/\\/g, '/');
+  const parts: string[] = [];
+
+  for (const part of decoded.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+
+  return parts.join('/');
+}
+
+function isExternalReference(reference: string): boolean {
+  return (
+    reference.startsWith('#') ||
+    reference.startsWith('//') ||
+    /^[a-z][a-z0-9+.-]*:/i.test(reference)
+  );
+}
+
+function resolveEpubReference(sectionHref: string, reference: string): string {
+  const pathOnly = splitFragment(reference).path.split('?')[0];
+  if (!pathOnly) return '';
+
+  if (pathOnly.startsWith('/')) {
+    return normalizeEpubPath(pathOnly);
+  }
+
+  const sectionPath = normalizeEpubPath(splitFragment(sectionHref).path);
+  const slashIndex = sectionPath.lastIndexOf('/');
+  const sectionDir = slashIndex === -1 ? '' : sectionPath.slice(0, slashIndex);
+
+  return normalizeEpubPath(sectionDir ? `${sectionDir}/${pathOnly}` : pathOnly);
+}
+
 export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   const { client } = useAuth();
   const theme = useTheme();
@@ -64,8 +117,9 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         const hrefs: string[] = [];
         book.spine.each((item: any) => hrefs.push(item.href));
 
-        // Build a map of all image resources in the EPUB as data URLs
-        const hrefToDataUrl = new Map<string, string>();
+        // Build a map of all image resources in the EPUB as data URLs.
+        // Paths are normalized and resolved relative to the section that references them.
+        const imageDataUrlByPath = new Map<string, string>();
         try {
           // Get image files from the JSZip archive
           let imageFiles: string[] = [];
@@ -87,15 +141,18 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
               };
               const mime = mimeMap[ext] || 'image/png';
               const dataUrl = `data:${mime};base64,${fileData}`;
-              hrefToDataUrl.set(filePath, dataUrl);
-              const fileName = filePath.split('/').pop() || filePath;
-              if (fileName !== filePath) hrefToDataUrl.set(fileName, dataUrl);
+              imageDataUrlByPath.set(normalizeEpubPath(filePath), dataUrl);
             } catch (e) {
               console.warn('Failed to load image:', filePath, e);
             }
           }
         } catch (e) {
           console.warn('Error building image cache:', e);
+        }
+
+        const sectionHrefByPath = new Map<string, string>();
+        for (const href of hrefs) {
+          sectionHrefByPath.set(normalizeEpubPath(splitFragment(href).path), href);
         }
 
         // Render all sections to HTML strings
@@ -120,17 +177,25 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
             // Remove <base> tags
             htmlStr = htmlStr.replace(/<base[^>]*>/gi, '');
 
-            // Replace image src/href with data URLs
-            htmlStr = htmlStr.replace(/(src|href|xlink:href)=["']([^"']+)["']/g, (match, attr, path) => {
-              // Skip data: URLs and absolute URLs
-              if (path.startsWith('data:') || path.startsWith('http')) return match;
+            // Resolve URLs relative to the section and replace images with data URLs.
+            htmlStr = htmlStr.replace(/(src|href|xlink:href)=["']([^"']+)["']/g, (match, attr, reference) => {
+              if (isExternalReference(reference)) return match;
 
-              // Try to find the image in our cache
-              const fileName = path.split('/').pop() || path;
-              const dataUrl = hrefToDataUrl.get(path) || hrefToDataUrl.get(fileName);
+              const { fragment } = splitFragment(reference);
+              const resolved = resolveEpubReference(href, reference);
+              if (!resolved) return match;
+              const direct = normalizeEpubPath(splitFragment(reference).path.split('?')[0]);
+
+              const dataUrl = imageDataUrlByPath.get(resolved) ?? imageDataUrlByPath.get(direct);
               if (dataUrl) {
                 return `${attr}="${dataUrl}"`;
               }
+
+              const sectionHref = sectionHrefByPath.get(resolved) ?? sectionHrefByPath.get(direct);
+              if (sectionHref) {
+                return `${attr}="${sectionHref}${fragment}"`;
+              }
+
               return match;
             });
 

@@ -29,6 +29,11 @@ export function LyricsPanel() {
   const lines = activeLyrics?.lines ?? [];
   const currentIndex = isPlaying ? getCurrentLyricIndex(lines, currentTime) : -1;
 
+  // Clear a previous parse error when the user moves to another book.
+  useEffect(() => {
+    setError(null);
+  }, [currentBook?.id, viewedBook?.id]);
+
   // Load lyrics for viewedBook (used when paused)
   useEffect(() => {
     if (!viewedBook) {
@@ -82,6 +87,8 @@ export function LyricsPanel() {
 
       const files = dataTransfer.files;
       if (!files || files.length === 0) return;
+
+      setError(null);
 
       const file = files[0];
       const ext = file.name.split('.').pop()?.toLowerCase();

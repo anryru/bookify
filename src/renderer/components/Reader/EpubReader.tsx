@@ -306,12 +306,20 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
         const hrefs: string[] = [];
         book.spine.each((item: any) => hrefs.push(item.href));
+        const spineSections = hrefs.map((href) => book.spine.get(href));
 
         const sectionIndexByPath = new Map<string, number>();
         const sectionIndexByFileName = new Map<string, number>();
         hrefs.forEach((href, index) => {
+          const section = spineSections[index];
           const path = normalizeEpubPath(splitFragment(href).path);
           sectionIndexByPath.set(path, index);
+          if (section?.url) {
+            sectionIndexByPath.set(
+              normalizeEpubPath(splitFragment(section.url).path),
+              index
+            );
+          }
           const fileName = path.split('/').pop() ?? '';
           if (fileName && !sectionIndexByFileName.has(fileName)) {
             sectionIndexByFileName.set(fileName, index);
@@ -352,16 +360,20 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         }
 
         const sectionHrefByPath = new Map<string, string>();
-        for (const href of hrefs) {
+        hrefs.forEach((href, index) => {
           sectionHrefByPath.set(normalizeEpubPath(splitFragment(href).path), href);
-        }
+          const sectionUrl = spineSections[index]?.url;
+          if (sectionUrl) {
+            sectionHrefByPath.set(normalizeEpubPath(splitFragment(sectionUrl).path), href);
+          }
+        });
 
         // Render all sections to HTML strings
         const sectionHTMLs: string[] = [];
         const sectionCfis: string[] = [];
-        for (const href of hrefs) {
+        for (const [index, href] of hrefs.entries()) {
           try {
-            const section = book.spine.get(href);
+            const section = spineSections[index];
             const content = await section.load(book.load.bind(book));
 
             let sectionCfi = '';
@@ -396,7 +408,8 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
               if (isExternalReference(reference)) return match;
 
               const { fragment } = splitFragment(reference);
-              const resolved = resolveEpubReference(href, reference);
+              const resolutionBase = section.url || href;
+              const resolved = resolveEpubReference(resolutionBase, reference);
               if (!resolved) return match;
               const direct = normalizeEpubPath(splitFragment(reference).path.split('?')[0]);
 

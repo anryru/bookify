@@ -9,6 +9,7 @@ import type {
   Series,
   Collection,
   Author,
+  AuthorDetails,
   Narrator,
   LibrarySearchResults,
 } from '../types/abs';
@@ -187,7 +188,7 @@ export class ABSClient {
 
   async getLibraryItems(
     libraryId: string,
-    options?: { limit?: number; offset?: number }
+    options?: { limit?: number; offset?: number; filter?: string }
   ): Promise<{ items: LibraryItem[]; total: number }> {
     const limit = options?.limit ?? 1000;
     const params = new URLSearchParams();
@@ -195,6 +196,9 @@ export class ABSClient {
     // Audiobookshelf paginates with 0-based pages, not with an offset.
     if (options?.offset) {
       params.set('page', String(Math.floor(options.offset / limit)));
+    }
+    if (options?.filter) {
+      params.set('filter', options.filter);
     }
     const query = params.toString();
     const res = await this.request<{ results: LibraryItem[]; total?: number }>(
@@ -350,14 +354,25 @@ export class ABSClient {
     const res = await this.request<{ authors: Author[] }>(
       `/api/libraries/${libraryId}/authors`
     );
-    return res.authors;
+    return res.authors.map((author) => (
+      author.libraryId ? author : { ...author, libraryId }
+    ));
+  }
+
+  async getAuthor(authorId: string, include: string[] = []): Promise<AuthorDetails> {
+    const params = new URLSearchParams();
+    if (include.length) params.set('include', include.join(','));
+    const query = params.toString();
+    return this.request<AuthorDetails>(
+      `/api/authors/${authorId}${query ? `?${query}` : ''}`
+    );
   }
 
   async getNarrators(libraryId: string): Promise<Narrator[]> {
     const res = await this.request<{ narrators: Narrator[] }>(
       `/api/libraries/${libraryId}/narrators`
     );
-    return res.narrators;
+    return res.narrators.map((narrator) => ({ ...narrator, libraryId }));
   }
 
   getAuthorImageUrl(authorId: string, ts?: number): string {

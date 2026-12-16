@@ -183,9 +183,17 @@ export interface PlayResponse {
 export interface Author {
   id: string;
   name: string;
+  numBooks?: number;
+  libraryId?: string;
+}
+
+export interface AuthorDetails extends Author {
+  libraryItems?: LibraryItem[];
 }
 
 export interface Narrator {
   id: string;
   name: string;
+  numBooks?: number;
+  libraryId?: string;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { prepareGroupBooks } from '../../utils/groupBooks';
 import type { Author, LibraryItem } from '../../types/abs';
 
 function AuthorAvatar({ author, size }: { author: Author; size: number }) {
@@ -43,7 +44,7 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
   const { t } = useTranslation();
   const { playQueue, pause, currentBook, isPlaying } = usePlayer();
   const { books } = useLibrary();
-  const { user } = useAuth();
+  const { client, user } = useAuth();
   const theme = useTheme();
 
   const progressMap = useMemo(() => {
@@ -52,19 +53,57 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
     return m;
   }, [user]);
 
-  const authorBooks = useMemo(() => {
-    const authorNameLower = author.name.toLowerCase();
-    return books
-      .filter((b) => (b.author ?? b.media.metadata?.authorName ?? '').toLowerCase() === authorNameLower)
-      .map((b) => { const p = b.progress ?? progressMap.get(b.id); return p ? { ...b, progress: p } : b; })
-      .sort((a, b) => {
-        const aSeq = a.series?.[0]?.sequence; const bSeq = b.series?.[0]?.sequence;
-        if (aSeq !== undefined && bSeq !== undefined) { const an = parseFloat(aSeq); const bn = parseFloat(bSeq); if (!isNaN(an) && !isNaN(bn) && an !== bn) return an - bn; }
-        const aName = a.media.displayTitle ?? a.media.metadata?.title ?? a.name ?? '';
-        const bName = b.media.displayTitle ?? b.media.metadata?.title ?? b.name ?? '';
-        return aName.localeCompare(bName);
+  const [remoteBooks, setRemoteBooks] = useState<LibraryItem[] | null>(null);
+  const [loadingRemote, setLoadingRemote] = useState(true);
+
+  useEffect(() => {
+    if (!client) {
+      setRemoteBooks(null);
+      setLoadingRemote(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingRemote(true);
+    setRemoteBooks(null);
+
+    client.getAuthor(author.id, ['items'])
+      .then((detail) => {
+        if (!cancelled) setRemoteBooks(detail.libraryItems ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteBooks(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRemote(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [author.id, client]);
+
+  const localAuthorBooks = useMemo(() => {
+    const authorNameLower = author.name.toLowerCase();
+    const matches = books.filter((book) => {
+      const names = [
+        book.author,
+        book.media.metadata?.authorName,
+        ...(book.media.metadata?.authors?.map((item) => item.name) ?? []),
+      ];
+      return names.some((name) => name?.toLowerCase() === authorNameLower);
+    });
+    return prepareGroupBooks(matches, progressMap);
   }, [author.name, books, progressMap]);
+
+  const authorBooks = useMemo(() => (
+    remoteBooks ? prepareGroupBooks(remoteBooks, progressMap) : localAuthorBooks
+  ), [remoteBooks, localAuthorBooks, progressMap]);
+
+  const authorBookCount = remoteBooks
+    ? authorBooks.length
+    : (typeof author.numBooks === 'number' ? author.numBooks : authorBooks.length);
+  const isLoadingBooks = loadingRemote && authorBooks.length === 0;
 
   const authorBookIds = useMemo(() => new Set(authorBooks.map((b) => b.id)), [authorBooks]);
   const isInAuthor = !!currentBook && authorBookIds.has(currentBook.id);
@@ -92,13 +131,17 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
         <AuthorAvatar author={author} size={160} />
         <div style={META_STYLE}>
           <h1 style={TITLE_STYLE}>{author.name}</h1>
-          <p style={COUNT_STYLE}>{t('booksCount', { count: authorBooks.length })}</p>
+          <p style={COUNT_STYLE}>{t('booksCount', { count: authorBookCount })}</p>
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
             {isInAuthor && isPlaying ? `⏸ ${buttonLabel}` : `▶ ${buttonLabel}`}
           </button>
         </div>
       </div>
-      <BookList books={authorBooks} onBookClick={onBookClick} />
+      {isLoadingBooks ? (
+        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>{t('common.loading')}</p>
+      ) : (
+        <BookList books={authorBooks} onBookClick={onBookClick} />
+      )}
     </div>
   );
 }

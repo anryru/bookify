@@ -14,12 +14,18 @@ export function NarratorsPage({ onNarratorClick }: NarratorsPageProps) {
   const { narrators, books } = useLibrary();
   const theme = useTheme();
 
-  const getNarratorBookCount = (narratorName: string): number => {
-    const key = narratorName.toLowerCase();
+  const getNarratorBookCount = (narrator: Narrator): number => {
+    if (typeof narrator.numBooks === 'number') return narrator.numBooks;
+
+    const key = narrator.name.toLowerCase();
     let count = 0;
     for (const book of books) {
-      const bookNarrator = (book.narrators?.[0] ?? book.media.metadata?.narratorName ?? '').toLowerCase();
-      if (bookNarrator === key) count++;
+      const names = [
+        ...(book.narrators ?? []),
+        ...(book.media.metadata?.narrators ?? []),
+        book.media.metadata?.narratorName,
+      ];
+      if (names.some((name) => name?.toLowerCase() === key)) count++;
     }
     return count;
   };
@@ -48,7 +54,7 @@ export function NarratorsPage({ onNarratorClick }: NarratorsPageProps) {
       <h1 style={TITLE_STYLE}>{t('narrators.title')}</h1>
       <div style={GRID_STYLE}>
         {sortedNarrators.map((narrator) => {
-          const bookCount = getNarratorBookCount(narrator.name);
+          const bookCount = getNarratorBookCount(narrator);
           return (
             <div key={narrator.id} style={CARD_STYLE} onClick={() => onNarratorClick(narrator)}
               onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.03)'; }}

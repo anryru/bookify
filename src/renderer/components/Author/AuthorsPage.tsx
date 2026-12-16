@@ -53,12 +53,18 @@ export function AuthorsPage({ onAuthorClick }: AuthorsPageProps) {
 
   const sortedAuthors = useMemo(() => [...authors].sort((a, b) => a.name.localeCompare(b.name)), [authors]);
 
-  const getAuthorBookCount = (authorName: string): number => {
-    const key = authorName.toLowerCase();
+  const getAuthorBookCount = (author: Author): number => {
+    if (typeof author.numBooks === 'number') return author.numBooks;
+
+    const key = author.name.toLowerCase();
     let count = 0;
     for (const book of books) {
-      const bookAuthor = (book.author ?? book.media.metadata?.authorName ?? '').toLowerCase();
-      if (bookAuthor === key) count++;
+      const names = [
+        book.author,
+        book.media.metadata?.authorName,
+        ...(book.media.metadata?.authors?.map((item) => item.name) ?? []),
+      ];
+      if (names.some((name) => name?.toLowerCase() === key)) count++;
     }
     return count;
   };
@@ -81,7 +87,7 @@ export function AuthorsPage({ onAuthorClick }: AuthorsPageProps) {
       <h1 style={TITLE_STYLE}>{t('authors.title')}</h1>
       <div style={GRID_STYLE}>
         {sortedAuthors.map((author) => (
-          <AuthorCard key={author.id} author={author} bookCount={getAuthorBookCount(author.name)} onClick={() => onAuthorClick(author)} />
+          <AuthorCard key={author.id} author={author} bookCount={getAuthorBookCount(author)} onClick={() => onAuthorClick(author)} />
         ))}
       </div>
     </div>

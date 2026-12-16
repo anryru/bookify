@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { prepareGroupBooks } from '../../utils/groupBooks';
 import type { Narrator, LibraryItem } from '../../types/abs';
 
 interface NarratorDetailProps {
@@ -17,8 +18,8 @@ interface NarratorDetailProps {
 export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetailProps) {
   const { t } = useTranslation();
   const { playQueue, pause, currentBook, isPlaying } = usePlayer();
-  const { books } = useLibrary();
-  const { user } = useAuth();
+  const { books, libraries } = useLibrary();
+  const { client, user } = useAuth();
   const theme = useTheme();
 
   const progressMap = useMemo(() => {
@@ -27,19 +28,87 @@ export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetail
     return m;
   }, [user]);
 
-  const narratorBooks = useMemo(() => {
-    const narratorNameLower = narrator.name.toLowerCase();
-    return books
-      .filter((b) => (b.narrators?.[0] ?? b.media.metadata?.narratorName ?? '').toLowerCase() === narratorNameLower)
-      .map((b) => { const p = b.progress ?? progressMap.get(b.id); return p ? { ...b, progress: p } : b; })
-      .sort((a, b) => {
-        const aSeq = a.series?.[0]?.sequence; const bSeq = b.series?.[0]?.sequence;
-        if (aSeq !== undefined && bSeq !== undefined) { const an = parseFloat(aSeq); const bn = parseFloat(bSeq); if (!isNaN(an) && !isNaN(bn) && an !== bn) return an - bn; }
-        const aName = a.media.displayTitle ?? a.media.metadata?.title ?? a.name ?? '';
-        const bName = b.media.displayTitle ?? b.media.metadata?.title ?? b.name ?? '';
-        return aName.localeCompare(bName);
+  const [remoteBooks, setRemoteBooks] = useState<LibraryItem[] | null>(null);
+  const [loadingRemote, setLoadingRemote] = useState(true);
+
+  useEffect(() => {
+    if (!client) {
+      setRemoteBooks(null);
+      setLoadingRemote(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingRemote(true);
+    setRemoteBooks(null);
+
+    const bookLibraries = libraries.filter((lib) => (
+      lib.mediaType === 'book' && (!narrator.libraryId || lib.id === narrator.libraryId)
+    ));
+
+    if (bookLibraries.length === 0) {
+      setRemoteBooks(null);
+      setLoadingRemote(false);
+      return;
+    }
+
+    Promise.allSettled(
+      bookLibraries.map((lib) =>
+        client.getLibraryItems(lib.id, {
+          limit: 1000,
+          filter: `narrators.${narrator.id}`,
+        })
+      )
+    )
+      .then((results) => {
+        if (cancelled) return;
+
+        const seen = new Set<string>();
+        const items: LibraryItem[] = [];
+        for (const result of results) {
+          if (result.status !== 'fulfilled') continue;
+          for (const book of result.value.items) {
+            if (!seen.has(book.id)) {
+              seen.add(book.id);
+              items.push(book);
+            }
+          }
+        }
+        setRemoteBooks(items);
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteBooks(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRemote(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [narrator.id, narrator.libraryId, client, libraries]);
+
+  const localNarratorBooks = useMemo(() => {
+    const narratorNameLower = narrator.name.toLowerCase();
+    const matches = books.filter((book) => {
+      const names = [
+        ...(book.narrators ?? []),
+        ...(book.media.metadata?.narrators ?? []),
+        book.media.metadata?.narratorName,
+      ];
+      return names.some((name) => name?.toLowerCase() === narratorNameLower);
+    });
+    return prepareGroupBooks(matches, progressMap);
   }, [narrator.name, books, progressMap]);
+
+  const narratorBooks = useMemo(() => (
+    remoteBooks ? prepareGroupBooks(remoteBooks, progressMap) : localNarratorBooks
+  ), [remoteBooks, localNarratorBooks, progressMap]);
+
+  const narratorBookCount = remoteBooks
+    ? narratorBooks.length
+    : (typeof narrator.numBooks === 'number' ? narrator.numBooks : narratorBooks.length);
+  const isLoadingBooks = loadingRemote && narratorBooks.length === 0;
 
   const narratorBookIds = useMemo(() => new Set(narratorBooks.map((b) => b.id)), [narratorBooks]);
   const isInNarrator = !!currentBook && narratorBookIds.has(currentBook.id);
@@ -73,13 +142,17 @@ export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetail
         </div>
         <div style={META_STYLE}>
           <h1 style={TITLE_STYLE}>{narrator.name}</h1>
-          <p style={COUNT_STYLE}>{t('booksCount', { count: narratorBooks.length })}</p>
+          <p style={COUNT_STYLE}>{t('booksCount', { count: narratorBookCount })}</p>
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
             {isInNarrator && isPlaying ? `⏸ ${buttonLabel}` : `▶ ${buttonLabel}`}
           </button>
         </div>
       </div>
-      <BookList books={narratorBooks} onBookClick={onBookClick} />
+      {isLoadingBooks ? (
+        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>{t('common.loading')}</p>
+      ) : (
+        <BookList books={narratorBooks} onBookClick={onBookClick} />
+      )}
     </div>
   );
 }

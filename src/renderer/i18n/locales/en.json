@@ -29,8 +29,9 @@
     "useApiKey": "Use API Key",
     "useLogin": "Use Login",
     "error": "Error",
-    "errorAuth": "Authentication failed",
-    "errorServer": "Server connection failed"
+    "errorAuth": "Invalid username or password",
+    "errorApiKey": "Invalid API key",
+    "errorServer": "Could not connect to the server. Check the server address and network connection."
   },
   "player": {
     "speed": "Speed",

@@ -16,7 +16,7 @@ interface NarratorDetailProps {
 
 export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetailProps) {
   const { t } = useTranslation();
-  const { playQueue, pause, currentBook, isPlaying, queueActive } = usePlayer();
+  const { playQueue, pause, currentBook, isPlaying } = usePlayer();
   const { books } = useLibrary();
   const { user } = useAuth();
   const theme = useTheme();
@@ -42,7 +42,7 @@ export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetail
   }, [narrator.name, books, progressMap]);
 
   const narratorBookIds = useMemo(() => new Set(narratorBooks.map((b) => b.id)), [narratorBooks]);
-  const isInNarrator = !!currentBook && queueActive && narratorBookIds.has(currentBook.id);
+  const isInNarrator = !!currentBook && narratorBookIds.has(currentBook.id);
 
   const handlePlayAll = async () => {
     if (isInNarrator && isPlaying) { pause(); }

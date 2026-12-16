@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
+import { getBookAuthor, getBookTitle } from '../../utils/bookInfo';
 import type { CSSProperties } from 'react';
 
 export function PlayerBar() {
@@ -96,19 +97,20 @@ export function PlayerBar() {
   }
 
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);
-  const displayAuthor = currentBook.media.displayAuthor ?? currentBook.author;
+  const displayTitle = getBookTitle(currentBook);
+  const displayAuthor = getBookAuthor(currentBook);
   const sliderValue = getSliderValue();
   const sliderMax = getSliderMax();
 
   return (
     <div style={BAR_STYLE}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 200, maxWidth: 300, flex: '0 0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 200, maxWidth: 300, flex: '0 0 auto', overflow: 'hidden' }}>
         {coverUrl && (
-          <img src={coverUrl} alt={currentBook.name} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, objectFit: 'cover' }} />
+          <img src={coverUrl} alt={displayTitle} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, objectFit: 'cover' }} />
         )}
-        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <div style={{ color: theme.colors.textPrimary, fontSize: theme.fonts.sizeSm, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {currentBook.name}
+            {displayTitle}
           </div>
           <div style={{ color: theme.colors.textMuted, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {displayAuthor}

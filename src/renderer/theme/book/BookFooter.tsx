@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
+import { getBookAuthor, getBookTitle } from '../../utils/bookInfo';
 import type { PlaybackRate } from '../../context/PlayerContext';
 
 export function BookFooter() {
@@ -68,7 +69,8 @@ export function BookFooter() {
   }
 
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);
-  const displayAuthor = currentBook.media.displayAuthor ?? currentBook.author;
+  const displayTitle = getBookTitle(currentBook);
+  const displayAuthor = getBookAuthor(currentBook);
   const sliderValue = getSliderValue();
   const sliderMax = getSliderMax();
 
@@ -110,7 +112,7 @@ export function BookFooter() {
           color: c.textPrimary, fontSize: theme.fonts.sizeMd,
           fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
-          {currentBook.name}
+          {displayTitle}
         </div>
         {displayAuthor && (
           <div style={{

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import { ABSClient } from '../services/absClient';
+import { describeAuthError } from '../utils/authErrors';
 import type { User, ServerConfig } from '../types/abs';
 
 const STORAGE_KEY = 'bookify_auth';
@@ -70,8 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(authResult.user);
         setIsAuthenticated(true);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Authentication failed';
-        setError(message);
+        setError(describeAuthError(err, 'password'));
         setIsAuthenticated(false);
         setUser(null);
         setServerConfig(null);
@@ -104,8 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(authResult.user);
         setIsAuthenticated(true);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Authentication failed';
-        setError(message);
+        setError(describeAuthError(err, 'apiKey'));
         setIsAuthenticated(false);
         setUser(null);
         setServerConfig(null);

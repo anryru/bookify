@@ -15,7 +15,7 @@ interface BookCardProps {
 export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { playBook } = usePlayer();
+  const { playBook, togglePlay, currentBook, isPlaying, sessionId } = usePlayer();
   const theme = useTheme();
   const isGrimoire = theme.fonts.family.includes('Georgia');
   const coverUrl = client?.getItemCoverUrl(book.id, 200);
@@ -28,9 +28,17 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
     ?? (book.media.metadata?.narrators?.length ? book.media.metadata.narrators.join(', ') : undefined);
   const seriesInfo = book.series?.[0] ?? book.media.metadata?.series?.[0];
 
+  const isCurrentBook = currentBook?.id === book.id;
+  const canTogglePlayback = isCurrentBook && !!sessionId;
+  const showPause = canTogglePlayback && isPlaying;
+
   const handlePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    playBook(book);
+    if (canTogglePlayback) {
+      togglePlay();
+    } else {
+      void playBook(book);
+    }
   };
 
   // Grimoire-specific decorative elements
@@ -129,7 +137,14 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
             #{bookNumber}
           </div>
         )}
-        <button style={playButtonStyle} onClick={handlePlay} aria-label={t('common.play')}>▶</button>
+        <button
+          type="button"
+          style={playButtonStyle}
+          onClick={handlePlay}
+          aria-label={showPause ? t('common.pause') : t('common.play')}
+        >
+          {showPause ? '⏸' : '▶'}
+        </button>
       </div>
 
       {/* Title */}

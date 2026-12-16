@@ -16,7 +16,7 @@ interface SeriesDetailProps {
 
 export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps) {
   const { t } = useTranslation();
-  const { playBook, playQueue, pause, currentBook, isPlaying, queueActive, queueBookIds } = usePlayer();
+  const { playBook, playQueue, pause, currentBook, isPlaying } = usePlayer();
   const { user } = useAuth();
   const theme = useTheme();
 
@@ -65,7 +65,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
 
   const seriesBookIds = useMemo(() => new Set(sortedBooks.map((b) => b.id)), [sortedBooks]);
 
-  const isInSeries = !!currentBook && queueActive && seriesBookIds.has(currentBook.id);
+  const isInSeries = !!currentBook && seriesBookIds.has(currentBook.id);
 
   const hasProgress = useMemo(
     () => sortedBooks.some((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0),

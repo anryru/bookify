@@ -16,7 +16,7 @@ interface CollectionDetailProps {
 
 export function CollectionDetail({ collection, onBack, onBookClick }: CollectionDetailProps) {
   const { t } = useTranslation();
-  const { playBook, playQueue, pause, currentBook, isPlaying, queueActive } = usePlayer();
+  const { playBook, playQueue, pause, currentBook, isPlaying } = usePlayer();
   const { user } = useAuth();
   const theme = useTheme();
 
@@ -37,7 +37,7 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
   );
 
   const collectionBookIds = useMemo(() => new Set(sortedBooks.map((b) => b.id)), [sortedBooks]);
-  const isInCollection = !!currentBook && queueActive && collectionBookIds.has(currentBook.id);
+  const isInCollection = !!currentBook && collectionBookIds.has(currentBook.id);
   const hasProgress = useMemo(() => sortedBooks.some((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0), [sortedBooks]);
   const showResume = isInCollection || hasProgress;
 

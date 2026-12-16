@@ -41,7 +41,7 @@ interface AuthorDetailProps {
 
 export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps) {
   const { t } = useTranslation();
-  const { playQueue, pause, currentBook, isPlaying, queueActive } = usePlayer();
+  const { playQueue, pause, currentBook, isPlaying } = usePlayer();
   const { books } = useLibrary();
   const { user } = useAuth();
   const theme = useTheme();
@@ -67,7 +67,7 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
   }, [author.name, books, progressMap]);
 
   const authorBookIds = useMemo(() => new Set(authorBooks.map((b) => b.id)), [authorBooks]);
-  const isInAuthor = !!currentBook && queueActive && authorBookIds.has(currentBook.id);
+  const isInAuthor = !!currentBook && authorBookIds.has(currentBook.id);
 
   const handlePlayAll = async () => {
     if (isInAuthor && isPlaying) { pause(); }

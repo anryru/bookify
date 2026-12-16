@@ -655,8 +655,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         await engine.play();
         setIsPlaying(true);
         isPlayingRef.current = true;
-        currentBookRef.current = book;
-        setCurrentBook(book);
+        currentBookRef.current = fullBook;
+        setCurrentBook(fullBook);
         tracker.startTracking(playResponse.id, totalDuration);
         return;
       } else if (playResponse.stream) {
@@ -679,8 +679,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       await engine.play();
       setIsPlaying(true);
       isPlayingRef.current = true;
-      currentBookRef.current = book;
-      setCurrentBook(book);
+      currentBookRef.current = fullBook;
+      setCurrentBook(fullBook);
 
       // Start progress tracking
       tracker.startTracking(playResponse.id, totalDuration);

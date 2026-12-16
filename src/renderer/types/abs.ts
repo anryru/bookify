@@ -101,6 +101,13 @@ export interface Collection {
   books: LibraryItem[];
 }
 
+export interface LibrarySearchResults {
+  book?: { libraryItem: LibraryItem }[];
+  authors?: Author[];
+  series?: { series: Series; books: LibraryItem[] }[];
+  narrators?: { name: string; numBooks: number }[];
+}
+
 export interface MediaProgress {
   id: string;
   libraryItemId: string;

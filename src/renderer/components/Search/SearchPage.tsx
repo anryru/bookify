@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -48,13 +48,79 @@ interface SearchResults {
   narrators: Narrator[];
 }
 
+const SEARCH_RESULT_LIMIT = 100;
+const SEARCH_DEBOUNCE_MS = 250;
+
 export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarratorClick }: SearchPageProps) {
   const { t } = useTranslation();
-  const { books, series, authors, narrators } = useLibrary();
+  const { client } = useAuth();
+  const { books, series, authors, narrators, libraries } = useLibrary();
   const theme = useTheme();
   const [query, setQuery] = useState('');
+  const [serverSearch, setServerSearch] = useState<{ query: string; books: LibraryItem[] }>({
+    query: '',
+    books: [],
+  });
+  const [searching, setSearching] = useState(false);
 
   const normalizedQuery = query.toLowerCase().trim();
+
+  useEffect(() => {
+    if (!normalizedQuery) {
+      setServerSearch({ query: '', books: [] });
+      setSearching(false);
+      return;
+    }
+
+    if (!client) {
+      setServerSearch({ query: normalizedQuery, books: [] });
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+
+    const timer = setTimeout(() => {
+      const bookLibraries = libraries.filter((lib) => lib.mediaType === 'book');
+      void Promise.allSettled(
+        bookLibraries.map((lib) =>
+          client.searchLibrary(lib.id, normalizedQuery, SEARCH_RESULT_LIMIT)
+        )
+      )
+        .then((settled) => {
+          if (cancelled) return;
+
+          const foundBooks: LibraryItem[] = [];
+          const seen = new Set<string>();
+
+          for (const result of settled) {
+            if (result.status !== 'fulfilled') continue;
+            for (const match of result.value.book ?? []) {
+              const book = match.libraryItem;
+              if (book && !seen.has(book.id)) {
+                seen.add(book.id);
+                foundBooks.push(book);
+              }
+            }
+          }
+
+          setServerSearch({ query: normalizedQuery, books: foundBooks });
+          setSearching(false);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setServerSearch({ query: normalizedQuery, books: [] });
+            setSearching(false);
+          }
+        });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [normalizedQuery, client, libraries]);
 
   const results: SearchResults = useMemo(() => {
     if (!normalizedQuery) return { books: [], authors: [], series: [], narrators: [] };
@@ -70,6 +136,16 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
         || seriesName.includes(normalizedQuery);
     });
 
+    const serverBooks = serverSearch.query === normalizedQuery ? serverSearch.books : [];
+    const mergedBooks: LibraryItem[] = [];
+    const seenBookIds = new Set<string>();
+    for (const book of [...serverBooks, ...bookMatches]) {
+      if (!seenBookIds.has(book.id)) {
+        seenBookIds.add(book.id);
+        mergedBooks.push(book);
+      }
+    }
+
     const authorMatches = authors.filter((a) =>
       a.name.toLowerCase().includes(normalizedQuery)
     );
@@ -82,8 +158,10 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
       n.name.toLowerCase().includes(normalizedQuery)
     );
 
-    return { books: bookMatches, authors: authorMatches, series: seriesMatches, narrators: narratorMatches };
-  }, [normalizedQuery, books, series, authors, narrators]);
+    return { books: mergedBooks, authors: authorMatches, series: seriesMatches, narrators: narratorMatches };
+  }, [normalizedQuery, books, series, authors, narrators, serverSearch]);
+
+  const isSearching = !!normalizedQuery && (searching || serverSearch.query !== normalizedQuery);
 
   const totalResults = results.books.length + results.authors.length + results.series.length + results.narrators.length;
 
@@ -168,7 +246,13 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
         </p>
       )}
 
-      {normalizedQuery && totalResults === 0 && (
+      {normalizedQuery && totalResults === 0 && isSearching && (
+        <p style={{ color: theme.colors.textFaint, fontSize: theme.fonts.sizeMd, textAlign: 'center', marginTop: 40 }}>
+          {t('common.loading')}
+        </p>
+      )}
+
+      {normalizedQuery && totalResults === 0 && !isSearching && (
         <p style={{ color: theme.colors.textFaint, fontSize: theme.fonts.sizeMd, textAlign: 'center', marginTop: 40 }}>
           {t('search.noResults')}
         </p>

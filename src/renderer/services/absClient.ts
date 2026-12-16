@@ -10,6 +10,7 @@ import type {
   Collection,
   Author,
   Narrator,
+  LibrarySearchResults,
 } from '../types/abs';
 
 export interface ListeningStats {
@@ -188,9 +189,13 @@ export class ABSClient {
     libraryId: string,
     options?: { limit?: number; offset?: number }
   ): Promise<{ items: LibraryItem[]; total: number }> {
+    const limit = options?.limit ?? 1000;
     const params = new URLSearchParams();
-    if (options?.limit != null) params.set('limit', String(options.limit));
-    if (options?.offset != null) params.set('offset', String(options.offset));
+    params.set('limit', String(limit));
+    // Audiobookshelf paginates with 0-based pages, not with an offset.
+    if (options?.offset) {
+      params.set('page', String(Math.floor(options.offset / limit)));
+    }
     const query = params.toString();
     const res = await this.request<{ results: LibraryItem[]; total?: number }>(
       `/api/libraries/${libraryId}/items${query ? '?' + query : '?limit=1000'}`
@@ -200,6 +205,20 @@ export class ABSClient {
 
   async getItem(itemId: string): Promise<LibraryItem> {
     return this.request<LibraryItem>(`/api/items/${itemId}`);
+  }
+
+  async searchLibrary(
+    libraryId: string,
+    query: string,
+    limit = 100
+  ): Promise<LibrarySearchResults> {
+    const params = new URLSearchParams({
+      q: query,
+      limit: String(limit),
+    });
+    return this.request<LibrarySearchResults>(
+      `/api/libraries/${libraryId}/search?${params.toString()}`
+    );
   }
 
   getItemCoverUrl(itemId: string, width = 400): string {

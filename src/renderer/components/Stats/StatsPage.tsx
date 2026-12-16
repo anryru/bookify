@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
@@ -42,6 +42,31 @@ function isSameDay(d1: Date, d2: Date): boolean {
 function isInPeriod(timestamp: number, startDate: Date, endDate: Date): boolean {
   const d = new Date(timestamp);
   return d >= startDate && d <= endDate;
+}
+
+function hashString(value: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function deterministicShuffle<T>(items: T[], seed: number): T[] {
+  const result = [...items];
+  let state = seed || 1;
+  const next = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
 }
 
 const PAGE_STYLE: CSSProperties = {
@@ -156,19 +181,23 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
 
   const [activeTab, setActiveTab] = useState<Tab>('week');
 
-  // Period boundaries
-  const now = new Date();
-  const weekStart = new Date(now);
-  weekStart.setDate(weekStart.getDate() - 6);
-  weekStart.setHours(0, 0, 0, 0);
-  const weekEnd = new Date(now);
-  weekEnd.setHours(23, 59, 59, 999);
+  // Keep period boundaries stable across re-renders.
+  const now = useMemo(() => new Date(), []);
+  const { weekStart, weekEnd, monthStart, monthEnd, yearStart, yearEnd } = useMemo(() => {
+    const weekStart = new Date(now);
+    weekStart.setDate(weekStart.getDate() - 6);
+    weekStart.setHours(0, 0, 0, 0);
+    const weekEnd = new Date(now);
+    weekEnd.setHours(23, 59, 59, 999);
 
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
 
-  const yearStart = new Date(now.getFullYear(), 0, 1);
-  const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    const yearEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+
+    return { weekStart, weekEnd, monthStart, monthEnd, yearStart, yearEnd };
+  }, [now]);
 
   // Deduplicate sessions by libraryItemId (keep earliest in period)
   const dedupSessions = useCallback((sessions: ListeningSession[] | undefined) => {
@@ -331,6 +360,50 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
       months,
     };
   }, [stats, now]);
+
+  const [failedCoverIds, setFailedCoverIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    setFailedCoverIds(new Set());
+  }, [yearData]);
+
+  const markCoverFailed = useCallback((itemId: string) => {
+    setFailedCoverIds((prev) => {
+      if (prev.has(itemId)) return prev;
+      const next = new Set(prev);
+      next.add(itemId);
+      return next;
+    });
+  }, []);
+
+  // Stable collage layout for the year card.
+  const yearCollageRows = useMemo(() => {
+    if (!yearData || yearData.bookItemIds.length === 0) return [];
+
+    const grid = 6;
+    const totalCells = grid * grid;
+    const ids = yearData.bookItemIds;
+    const validIds = ids.filter((id) => !failedCoverIds.has(id));
+    if (validIds.length === 0) return [];
+
+    const cells: string[] = [];
+    for (let i = 0; i < totalCells; i++) {
+      cells.push(ids[i % ids.length]);
+    }
+
+    const seed = hashString(`${now.getFullYear()}:${ids.join('|')}`);
+    const shuffled = deterministicShuffle(cells, seed);
+    const rows: string[][] = [];
+    for (let r = 0; r < grid; r++) {
+      const row = shuffled.slice(r * grid, (r + 1) * grid).map((itemId, cIdx) => (
+        failedCoverIds.has(itemId)
+          ? validIds[(r * grid + cIdx) % validIds.length]
+          : itemId
+      ));
+      rows.push(row);
+    }
+    return rows;
+  }, [yearData, now, failedCoverIds]);
 
   // Yearly heatmap data
   const heatmapData = useMemo(() => {
@@ -586,55 +659,39 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
             position: 'relative',
             overflow: 'hidden',
           }}>
-            {yearData.bookItemIds.length > 0 && client && (() => {
-              const GRID = 6;
-              const totalCells = GRID * GRID;
-              const ids = yearData.bookItemIds;
-              const shuffled: string[] = [];
-              for (let i = 0; i < totalCells; i++) {
-                shuffled.push(ids[i % ids.length]);
-              }
-              for (let i = shuffled.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-              }
-              const rowEls = [];
-              for (let r = 0; r < GRID; r++) {
-                rowEls.push(
+            {yearCollageRows.length > 0 && client && (
+              <div style={{
+                position: 'absolute',
+                top: '-400%',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                pointerEvents: 'none',
+                zIndex: 0,
+                transform: 'rotate(30deg)',
+                transformOrigin: 'center center',
+                opacity: 0.15,
+              }}>
+                {yearCollageRows.map((row, r) => (
                   <div key={r} style={{
                     display: 'flex',
                     gap: 12,
                     marginBottom: 12,
                     marginLeft: r % 2 === 0 ? 0 : 60,
                   }}>
-                    {shuffled.slice(r * GRID, (r + 1) * GRID).map((itemId, cIdx) => (
+                    {row.map((itemId, cIdx) => (
                       <img
                         key={`${r}-${cIdx}`}
                         src={client.getItemCoverUrl(itemId, 200)}
                         alt=""
+                        onError={() => markCoverFailed(itemId)}
                         style={{ width: 320, height: 320, borderRadius: theme.radius.sm, objectFit: 'cover', flexShrink: 0, background: theme.colors.bgHover }}
                       />
                     ))}
                   </div>
-                );
-              }
-              return (
-                <div style={{
-                  position: 'absolute',
-                  top: '-400%',
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  pointerEvents: 'none',
-                  zIndex: 0,
-                  transform: 'rotate(30deg)',
-                  transformOrigin: 'center center',
-                  opacity: 0.15,
-                }}>
-                  {rowEls}
-                </div>
-              );
-            })()}
+                ))}
+              </div>
+            )}
             <div style={{ position: 'relative', zIndex: 1 }}>
               <h2 style={{ fontSize: 22, fontWeight: 700, color: theme.colors.accent, margin: '0 0 16px 0' }}>
                 {t('stats.yearInReview')} {now.getFullYear()}

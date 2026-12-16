@@ -71,7 +71,12 @@ export class ABSClient {
     return this.token;
   }
 
-  private async request<T>(path: string, options: RequestInit = {}, timeoutMs = 15000): Promise<T> {
+  private async request<T>(
+    path: string,
+    options: RequestInit = {},
+    timeoutMs = 15000,
+    expectJson = true
+  ): Promise<T> {
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.token}`,
@@ -107,6 +112,15 @@ export class ABSClient {
         return undefined as T;
       }
 
+      if (!expectJson) {
+        try {
+          await response.text();
+        } catch {
+          // ignore body read failure for void endpoints
+        }
+        return undefined as T;
+      }
+
       const text = await response.text();
       if (!text) {
         return undefined as T;
@@ -125,6 +139,14 @@ export class ABSClient {
     } finally {
       clearTimeout(timeoutId);
     }
+  }
+
+  private async requestVoid(
+    path: string,
+    options: RequestInit = {},
+    timeoutMs = 15000
+  ): Promise<void> {
+    await this.request<unknown>(path, options, timeoutMs, false);
   }
 
   async login(username: string, password: string): Promise<LoginResponse> {
@@ -221,7 +243,7 @@ export class ABSClient {
     sessionId: string,
     data: { currentTime: number; timeListened: number; duration: number }
   ): Promise<void> {
-    await this.request(`/api/session/${sessionId}/sync`, {
+    await this.requestVoid(`/api/session/${sessionId}/sync`, {
       method: 'POST',
       body: JSON.stringify(data),
     }, 5000);
@@ -231,7 +253,7 @@ export class ABSClient {
     sessionId: string,
     data: { currentTime: number; timeListened: number }
   ): Promise<void> {
-    await this.request(`/api/session/${sessionId}/close`, {
+    await this.requestVoid(`/api/session/${sessionId}/close`, {
       method: 'POST',
       body: JSON.stringify(data),
     }, 5000);
@@ -241,7 +263,7 @@ export class ABSClient {
     libraryItemId: string,
     data: { currentTime: number; duration: number }
   ): Promise<void> {
-    await this.request(`/api/me/progress/${libraryItemId}`, {
+    await this.requestVoid(`/api/me/progress/${libraryItemId}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
@@ -285,7 +307,7 @@ export class ABSClient {
     libraryItemId: string,
     time: number
   ): Promise<void> {
-    await this.request(`/api/me/item/${libraryItemId}/bookmark/${time}`, {
+    await this.requestVoid(`/api/me/item/${libraryItemId}/bookmark/${time}`, {
       method: 'DELETE',
     });
   }

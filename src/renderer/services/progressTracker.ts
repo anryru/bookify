@@ -130,7 +130,7 @@ export class ProgressTracker {
   private tick(): void {
     this.accumulate();
 
-    if (!this.sessionId || this.inFlight) {
+    if (!this.sessionId || this.inFlight || !this.playing) {
       return;
     }
 

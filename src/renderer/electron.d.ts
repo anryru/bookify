@@ -25,6 +25,8 @@ declare global {
       maximize: () => Promise<void>;
       close: () => Promise<void>;
       resize: (deltaWidth: number) => Promise<void>;
+      onBeforeQuit: (callback: () => void | Promise<void>) => () => void;
+      confirmQuit: (result: { ok: boolean; error?: string }) => void;
     };
   }
 }

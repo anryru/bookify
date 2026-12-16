@@ -9,12 +9,13 @@ import {
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import { DEFAULT_SETTINGS, type AppSettings } from '../../shared/settings';
+import { flushActiveSession } from '../services/sessionFlush';
 
 interface SettingsContextValue {
   settings: AppSettings;
   isLoading: boolean;
   updateSettings: (partial: Partial<AppSettings>) => void;
-  disconnect: () => void;
+  disconnect: () => Promise<void>;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -58,10 +59,19 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const disconnect = useCallback(() => {
+  const disconnect = useCallback(async () => {
     const ok = window.confirm(t('settings.disconnectConfirm'));
     if (!ok) return;
-    window.api.settings.clear().catch(() => {});
+    try {
+      await flushActiveSession();
+    } catch {
+      // Disconnect even if the final progress flush fails.
+    }
+    try {
+      await window.api.settings.clear();
+    } catch {
+      // Local cleanup must still happen.
+    }
     localStorage.removeItem('bookify_auth');
     window.location.reload();
   }, [t]);

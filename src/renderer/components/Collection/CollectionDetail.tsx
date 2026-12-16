@@ -43,7 +43,7 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
 
   const handlePlayAll = async () => {
     if (isInCollection && isPlaying) { pause(); }
-    else if (isInCollection) { const rt = currentBook.progress?.currentTime; await playBook(currentBook, rt); }
+    else if (isInCollection) { await playBook(currentBook); }
     else {
       const first = sortedBooks.find((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0);
       const idx = first ? sortedBooks.indexOf(first) : 0;

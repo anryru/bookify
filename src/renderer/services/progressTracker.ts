@@ -2,25 +2,33 @@ import { ABSClient } from './absClient';
 
 export class ProgressTracker {
   private client: ABSClient;
-  private sessionId: string | null = null;
-  private syncInterval: number;
+  private syncIntervalMs: number;
   private intervalId: ReturnType<typeof setInterval> | null = null;
-  private lastSyncTime = 0;
+  private sessionId: string | null = null;
   private lastCurrentTime = 0;
+  private duration = 0;
+  private playing = false;
+  private accumulatedMs = 0;
+  private lastTickAt = 0;
+  private inFlight: Promise<void> | null = null;
 
   constructor(client: ABSClient, syncIntervalSec = 10) {
     this.client = client;
-    this.syncInterval = syncIntervalSec * 1000;
+    this.syncIntervalMs = syncIntervalSec * 1000;
   }
 
-  startTracking(sessionId: string): void {
-    this.sessionId = sessionId;
-    this.lastSyncTime = Date.now();
-    this.lastCurrentTime = 0;
+  startTracking(sessionId: string, duration = 0): void {
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+    }
 
-    this.intervalId = setInterval(() => {
-      this.sync();
-    }, this.syncInterval);
+    this.sessionId = sessionId;
+    this.duration = duration;
+    this.lastCurrentTime = 0;
+    this.accumulatedMs = 0;
+    this.playing = true;
+    this.lastTickAt = Date.now();
+    this.intervalId = setInterval(() => this.tick(), this.syncIntervalMs);
   }
 
   async stopTracking(currentTime: number, duration: number): Promise<void> {
@@ -29,22 +37,45 @@ export class ProgressTracker {
       this.intervalId = null;
     }
 
-    if (this.sessionId) {
-      const timeListened = Math.max(0, currentTime - this.lastCurrentTime);
+    this.accumulate();
+    this.lastCurrentTime = currentTime;
+    this.duration = duration;
+    this.playing = false;
+
+    const sessionId = this.sessionId;
+    if (!sessionId) return;
+
+    let firstError: unknown = null;
+
+    if (this.inFlight) {
       try {
-        await this.client.syncSession(this.sessionId, {
-          currentTime,
-          timeListened,
-          duration,
-        });
-        await this.client.closeSession(this.sessionId, {
-          currentTime,
-          timeListened,
-        });
+        await this.inFlight;
       } catch {
-        // Silently fail — progress will be synced on next session
+        // The final sync below will retry with the accumulated time.
       }
-      this.sessionId = null;
+    }
+
+    try {
+      await this.syncNow();
+    } catch (error) {
+      firstError = error;
+    }
+
+    try {
+      await this.client.closeSession(sessionId, {
+        currentTime,
+        timeListened: this.accumulatedMs / 1000,
+      });
+    } catch (error) {
+      if (firstError === null) {
+        firstError = error;
+      }
+    }
+
+    this.sessionId = null;
+
+    if (firstError !== null) {
+      throw firstError;
     }
   }
 
@@ -52,24 +83,62 @@ export class ProgressTracker {
     this.lastCurrentTime = time;
   }
 
-  private async sync(): Promise<void> {
-    if (!this.sessionId) return;
-    const now = Date.now();
-    const timeListened = (now - this.lastSyncTime) / 1000;
-    this.lastSyncTime = now;
+  setPlaying(playing: boolean): void {
+    if (this.playing === playing) return;
 
-    try {
-      await this.client.syncSession(this.sessionId, {
-        currentTime: this.lastCurrentTime,
-        timeListened,
-        duration: 0,
-      });
-    } catch {
-      // Retry on next interval
+    if (!playing) {
+      this.accumulate();
     }
+
+    this.playing = playing;
+    this.lastTickAt = Date.now();
   }
 
   getSessionId(): string | null {
     return this.sessionId;
+  }
+
+  private tick(): void {
+    this.accumulate();
+
+    if (!this.sessionId || this.inFlight) {
+      return;
+    }
+
+    const syncPromise = this.syncNow();
+    this.inFlight = syncPromise;
+
+    void syncPromise
+      .catch(() => {
+        // Keep the accumulated time and retry on the next tick.
+      })
+      .finally(() => {
+        if (this.inFlight === syncPromise) {
+          this.inFlight = null;
+        }
+      });
+  }
+
+  private accumulate(): void {
+    const now = Date.now();
+    if (this.playing) {
+      this.accumulatedMs += Math.max(0, now - this.lastTickAt);
+    }
+    this.lastTickAt = now;
+  }
+
+  private async syncNow(): Promise<void> {
+    const sessionId = this.sessionId;
+    if (!sessionId) return;
+
+    const timeListenedMs = this.accumulatedMs;
+
+    await this.client.syncSession(sessionId, {
+      currentTime: this.lastCurrentTime,
+      timeListened: timeListenedMs / 1000,
+      duration: this.duration,
+    });
+
+    this.accumulatedMs = Math.max(0, this.accumulatedMs - timeListenedMs);
   }
 }

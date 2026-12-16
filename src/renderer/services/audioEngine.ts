@@ -45,7 +45,7 @@ export class AudioEngine {
     });
   }
 
-  loadStream(streamUrl: string): void {
+  loadStream(streamUrl: string, authToken?: string): void {
     this.destroy();
     this.destroyed = false;
     this.audio = new Audio();
@@ -58,6 +58,11 @@ export class AudioEngine {
       this.hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
+        xhrSetup: (xhr) => {
+          if (authToken) {
+            xhr.setRequestHeader('Authorization', `Bearer ${authToken}`);
+          }
+        },
       });
       this.hls.on(Hls.Events.ERROR, (_event, data) => {
         console.error('HLS error:', data.type, data.details, data.fatal);

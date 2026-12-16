@@ -224,6 +224,16 @@ export class ABSClient {
     }, 5000);
   }
 
+  async updateProgress(
+    libraryItemId: string,
+    data: { currentTime: number; duration: number }
+  ): Promise<void> {
+    await this.request(`/api/me/progress/${libraryItemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
   async getProgress(libraryItemId: string): Promise<MediaProgress | null> {
     try {
       return await this.request<MediaProgress>(

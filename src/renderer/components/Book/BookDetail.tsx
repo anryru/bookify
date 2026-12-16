@@ -68,9 +68,7 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
   }, [client, book.id]);
 
   const handlePlay = useCallback(async () => {
-    const progress = fullBook.progress;
-    const resumeTime = progress && progress.currentTime > 0 ? progress.currentTime : undefined;
-    await playBook(fullBook, resumeTime);
+    await playBook(fullBook);
   }, [fullBook, playBook]);
 
   const handleChapterClick = useCallback(

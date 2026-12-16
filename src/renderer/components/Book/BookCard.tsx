@@ -27,11 +27,10 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
     ?? (book.narrators?.length ? book.narrators.join(', ') : undefined)
     ?? (book.media.metadata?.narrators?.length ? book.media.metadata.narrators.join(', ') : undefined);
   const seriesInfo = book.series?.[0] ?? book.media.metadata?.series?.[0];
-  const resumeTime = progress && !progress.isFinished ? progress.currentTime : 0;
 
   const handlePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    playBook(book, resumeTime);
+    playBook(book);
   };
 
   // Grimoire-specific decorative elements

@@ -18,4 +18,16 @@ contextBridge.exposeInMainWorld('electron', {
   maximize: () => ipcRenderer.invoke('window:maximize'),
   close: () => ipcRenderer.invoke('window:close'),
   resize: (deltaWidth: number) => ipcRenderer.invoke('window:resize', deltaWidth),
+  onBeforeQuit: (callback: () => void | Promise<void>) => {
+    const listener = () => {
+      void callback();
+    };
+    ipcRenderer.on('app:before-quit', listener);
+    return () => {
+      ipcRenderer.removeListener('app:before-quit', listener);
+    };
+  },
+  confirmQuit: (result: { ok: boolean; error?: string }) => {
+    ipcRenderer.send('app:quit-ready', result);
+  },
 });

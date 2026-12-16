@@ -13,11 +13,39 @@ import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 import { loadLyrics, saveLyrics, type LyricsData } from '../services/lyricsLoader';
+import { clearPendingProgress, loadPendingProgress, savePendingProgress } from '../services/pendingProgress';
+import { registerSessionFlushHandler } from '../services/sessionFlush';
 import { useSettings } from './SettingsContext';
 
 export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
 
 export const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2];
+
+interface FlushSessionOptions {
+  savePendingOnFailure?: boolean;
+  timeoutMs?: number;
+}
+
+interface FlushSessionResult {
+  ok: boolean;
+  error?: string;
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
 
 interface PlayerState {
   currentBook: LibraryItem | null;
@@ -96,7 +124,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [lyrics]);
   const { settings } = useSettings();
 
-  const engineRef = useRef<AudioEngine>(new AudioEngine());
+  const engineRef = useRef<AudioEngine | null>(null);
   const trackerRef = useRef<ProgressTracker | null>(null);
   const sessionRef = useRef<PlaybackSession | null>(null);
   const chaptersRef = useRef<Chapter[]>([]);
@@ -106,6 +134,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const currentTrackStartOffsetRef = useRef(0);
   const loadedTrackIndexRef = useRef(-1); // track index that was last loaded into engine
   const loadingTrackRef = useRef(false); // guard against concurrent loadTrackAtTime calls
+  const pendingSeekRef = useRef<{ bookTime: number; autoPlay: boolean } | null>(null);
   const playbackRateRef = useRef<PlaybackRate>(1);
   const volumeRef = useRef(0.8);
   const clientRef = useRef<ABSClient | null>(null);
@@ -113,6 +142,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const queueIndexRef = useRef(-1);
   const queueActiveRef = useRef(false); // true when a queue session is active
   const currentBookRef = useRef<LibraryItem | null>(null);
+  const quittingRef = useRef(false);
+
+  const getEngine = useCallback((): AudioEngine => {
+    if (!engineRef.current) {
+      engineRef.current = new AudioEngine();
+    }
+    return engineRef.current;
+  }, []);
 
   // Keep refs in sync with state
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
@@ -129,6 +166,89 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const chapters = chaptersRef.current;
     return chapters.find((ch) => time >= ch.start && time < ch.end) ?? null;
   }, []);
+
+  const flushSession = useCallback(
+    async (options: FlushSessionOptions = {}): Promise<FlushSessionResult> => {
+      const tracker = trackerRef.current;
+      const session = sessionRef.current;
+      if (!tracker || !session) {
+        return { ok: true };
+      }
+
+      const engine = getEngine();
+      const book = currentBookRef.current;
+      const absTime = getBookTime(engine.getCurrentTime());
+      const absDuration = session.duration || engine.getDuration() || book?.media.duration || 0;
+
+      // Detach immediately so a replay or a concurrent close cannot reuse this session.
+      trackerRef.current = null;
+      sessionRef.current = null;
+      setSessionId(null);
+
+      if (options.savePendingOnFailure && book) {
+        savePendingProgress({
+          libraryItemId: book.id,
+          currentTime: absTime,
+          duration: absDuration,
+          updatedAt: Date.now(),
+        });
+      }
+
+      try {
+        await withTimeout(
+          tracker.stopTracking(absTime, absDuration),
+          options.timeoutMs ?? 3000
+        );
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+
+      if (options.savePendingOnFailure) {
+        clearPendingProgress();
+      }
+
+      return { ok: true };
+    },
+    [getBookTime, getEngine]
+  );
+
+  const flushPlayback = useCallback(
+    async (savePendingOnFailure: boolean): Promise<FlushSessionResult> => {
+      const engine = getEngine();
+      engine.pause();
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+      trackerRef.current?.setPlaying?.(false);
+
+      return flushSession({ savePendingOnFailure });
+    },
+    [flushSession, getEngine]
+  );
+
+  const handleBeforeQuit = useCallback(async () => {
+    if (quittingRef.current) return;
+    quittingRef.current = true;
+
+    let result: FlushSessionResult;
+    try {
+      result = await flushPlayback(true);
+    } catch (error) {
+      result = {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+
+    window.electron?.confirmQuit?.(
+      result.ok
+        ? { ok: true }
+        : { ok: false, error: result.error || 'Failed to save playback progress' }
+    );
+    quittingRef.current = false;
+  }, [flushPlayback]);
 
   // Load persisted settings on mount
   useEffect(() => {
@@ -158,7 +278,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Setup engine on mount
   useEffect(() => {
-    const engine = engineRef.current;
+    const engine = getEngine();
     engine.setVolume(volumeRef.current);
 
     engine.onTimeUpdate((localTime) => {
@@ -190,6 +310,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         clearQueue();
         setIsPlaying(false);
         isPlayingRef.current = false;
+        void flushSession({ savePendingOnFailure: false });
         return;
       }
 
@@ -208,6 +329,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         clearQueue();
         setIsPlaying(false);
         isPlayingRef.current = false;
+        void flushSession({ savePendingOnFailure: false });
         return;
       }
 
@@ -245,8 +367,65 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     return () => {
       engine.destroy();
+      if (engineRef.current === engine) {
+        engineRef.current = null;
+      }
     };
-  }, [findChapter]);
+  }, [findChapter, flushSession, getEngine]);
+
+  // Register the flush handler used by SettingsContext before disconnecting.
+  useEffect(() => {
+    registerSessionFlushHandler(() => flushPlayback(false));
+    return () => {
+      registerSessionFlushHandler(null);
+    };
+  }, [flushPlayback]);
+
+  // The main process asks the renderer to save and close the active session before quitting.
+  useEffect(() => {
+    const unsubscribe = window.electron?.onBeforeQuit?.(() => {
+      void handleBeforeQuit();
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [handleBeforeQuit]);
+
+  // Reconcile progress that could not be sent before the previous shutdown.
+  useEffect(() => {
+    if (!client) return;
+
+    const pending = loadPendingProgress();
+    if (!pending) return;
+
+    let cancelled = false;
+
+    const reconcile = async () => {
+      try {
+        const serverProgress = await client.getProgress(pending.libraryItemId);
+        if (cancelled) return;
+
+        if (pending.currentTime > (serverProgress?.currentTime ?? -Infinity)) {
+          await client.updateProgress(pending.libraryItemId, {
+            currentTime: pending.currentTime,
+            duration: pending.duration,
+          });
+        }
+
+        if (!cancelled) {
+          clearPendingProgress();
+        }
+      } catch {
+        // Keep the pending progress and retry on the next launch.
+      }
+    };
+
+    void reconcile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
   const loadLyricsCallback = useCallback(async (bookId: string) => {
     if (customLyricsRef.current === bookId) {
@@ -286,6 +465,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!c) {
         throw new Error('Not authenticated');
       }
+      const engine = getEngine();
 
       // If queue is active and this book is NOT in the queue, clear the queue
       // (user started playing something unrelated)
@@ -308,27 +488,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             // Multi-track: need to find correct track and seek to local position
             await loadTrackAtTime(resumeTime, true);
           } else {
-            engineRef.current.seek(resumeTime);
-            await engineRef.current.play();
+            engine.seek(resumeTime);
+            await engine.play();
             setIsPlaying(true);
             isPlayingRef.current = true;
+            trackerRef.current?.setPlaying?.(true);
           }
         } else {
-          await engineRef.current.play();
+          await engine.play();
           setIsPlaying(true);
           isPlayingRef.current = true;
+          trackerRef.current?.setPlaying?.(true);
         }
         return;
       }
 
-      // Stop existing tracking — use absolute book time for multi-track
-      if (trackerRef.current && sessionRef.current) {
-        const absTime = getBookTime(engineRef.current.getCurrentTime());
-        const absDuration = tracksRef.current.length > 1
-          ? (sessionRef.current.duration || 0)
-          : (engineRef.current.getDuration() || 0);
-        await trackerRef.current.stopTracking(absTime, absDuration);
-      }
+      // Stop the previous session (if any) before starting a new one.
+      await flushSession({ savePendingOnFailure: false });
 
       // Start playback session — try HLS first, fallback to direct play
       let playResponse = await c.playItem(book.id);
@@ -364,7 +540,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       loadLyricsCallback(book.id);
 
       // Load audio
-      const engine = engineRef.current;
       const streamUrl = playResponse.streamUrl;
       const audioTracks = playResponse.audioTracks ?? [];
       tracksRef.current = audioTracks;
@@ -391,23 +566,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Always fetch fresh progress from server for this book
       const serverProgress = await c.getProgress(book.id);
 
+      // Priority: explicit resume target > fresh server progress > play response > cached progress
+      let timeToResume = resumeTime;
+      if (!timeToResume || timeToResume <= 0) {
+        timeToResume = serverProgress?.currentTime ?? undefined;
+      }
+      if (!timeToResume || timeToResume <= 0) {
+        timeToResume = playResponse.currentTime > 0 ? playResponse.currentTime : undefined;
+      }
+      if (!timeToResume || timeToResume <= 0) {
+        timeToResume = fullBook.progress?.currentTime ?? undefined;
+      }
+
+      const totalDuration = playResponse.duration || fullBook.media.duration || 0;
+      setDuration(totalDuration);
+
       if (streamUrl) {
         // HLS streaming — whole book in one stream
         loadedTrackIndexRef.current = 0;
-        engine.loadStream(streamUrl.startsWith('http') ? streamUrl : `${c.serverUrl}${streamUrl}`);
+        engine.loadStream(
+          streamUrl.startsWith('http') ? streamUrl : `${c.serverUrl}${streamUrl}`,
+          c.authToken
+        );
       } else if (audioTracks.length > 0) {
         // Direct play — resolve resume time to find the right track
-        // Priority: explicit resumeTime > server progress > playResponse.currentTime > book progress
-        let timeToResume = resumeTime;
-        if (!timeToResume || timeToResume <= 0) {
-          timeToResume = serverProgress?.currentTime ?? undefined;
-        }
-        if (!timeToResume || timeToResume <= 0) {
-          timeToResume = playResponse.currentTime > 0 ? playResponse.currentTime : undefined;
-        }
-        if (!timeToResume || timeToResume <= 0) {
-          timeToResume = fullBook.progress?.currentTime ?? undefined;
-        }
 
         let trackIndex = 0;
         let localSeekTime: number | undefined;
@@ -426,10 +608,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const trackUrl = buildTrackUrl(track);
         engine.loadStream(trackUrl);
 
-        // Set duration from response
-        const totalDuration = playResponse.duration || fullBook.media.duration || 0;
-        setDuration(totalDuration);
-
         // Seek within the track
         if (localSeekTime && localSeekTime > 0) {
           engine.seek(localSeekTime);
@@ -441,23 +619,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         await engine.play();
         setIsPlaying(true);
         isPlayingRef.current = true;
+        currentBookRef.current = book;
         setCurrentBook(book);
-        tracker.startTracking(playResponse.id);
+        tracker.startTracking(playResponse.id, totalDuration);
         return;
       } else if (playResponse.stream) {
-        engine.loadStream(`${c.serverUrl}/stream/${playResponse.stream}/stream.m3u8`);
+        engine.loadStream(
+          `${c.serverUrl}/stream/${playResponse.stream}/stream.m3u8`,
+          c.authToken
+        );
       }
 
-      // Set duration from response (for HLS path)
-      setDuration(playResponse.duration || fullBook.media.duration || 0);
-
       // Resume or start from beginning (for HLS — single stream covers whole book)
-      if (resumeTime !== undefined && resumeTime > 0) {
-        engine.seek(resumeTime);
-      } else if (playResponse.currentTime > 0) {
-        engine.seek(playResponse.currentTime);
-      } else if (fullBook.progress?.currentTime && fullBook.progress.currentTime > 0) {
-        engine.seek(fullBook.progress.currentTime);
+      if (timeToResume && timeToResume > 0) {
+        engine.seek(timeToResume);
       }
 
       // Apply current settings
@@ -468,12 +643,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       await engine.play();
       setIsPlaying(true);
       isPlayingRef.current = true;
+      currentBookRef.current = book;
       setCurrentBook(book);
 
       // Start progress tracking
-      tracker.startTracking(playResponse.id);
+      tracker.startTracking(playResponse.id, totalDuration);
     },
-    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback]
+    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback, flushSession, getEngine]
   );
 
   const updateQueueState = useCallback((books: LibraryItem[]) => {
@@ -521,12 +697,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       updateQueueState(books);
 
       const book = books[startIndex];
-      const resumeTime = book.progress && !book.progress.isFinished && book.progress.currentTime > 0
-        ? book.progress.currentTime
-        : undefined;
 
       try {
-        await playBook(book, resumeTime);
+        await playBook(book);
       } catch (err) {
         console.error('playQueue failed:', err);
         clearQueue();
@@ -537,79 +710,108 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const pause = useCallback(() => {
-    engineRef.current.pause();
+    getEngine().pause();
     setIsPlaying(false);
     isPlayingRef.current = false;
-  }, []);
+    trackerRef.current?.setPlaying?.(false);
+  }, [getEngine]);
 
   const togglePlay = useCallback(() => {
+    const engine = getEngine();
+
     if (isPlayingRef.current) {
-      engineRef.current.pause();
+      engine.pause();
       setIsPlaying(false);
       isPlayingRef.current = false;
-    } else {
-      engineRef.current.play();
-      setIsPlaying(true);
-      isPlayingRef.current = true;
+      trackerRef.current?.setPlaying?.(false);
+      return;
     }
-  }, []);
+
+    void engine.play()
+      .then(() => {
+        setIsPlaying(true);
+        isPlayingRef.current = true;
+        trackerRef.current?.setPlaying?.(true);
+      })
+      .catch((error) => {
+        console.error('Failed to resume playback:', error);
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        trackerRef.current?.setPlaying?.(false);
+      });
+  }, [getEngine]);
 
   // Helper: load a specific track by absolute book time, seek to local position, and optionally resume playback
   const loadTrackAtTime = useCallback(
     async (bookTime: number, autoPlay: boolean) => {
-      // Guard against concurrent calls (e.g. onEnded + seek firing simultaneously)
-      if (loadingTrackRef.current) return;
+      // If a seek is already in progress, keep only the latest requested position.
+      if (loadingTrackRef.current) {
+        pendingSeekRef.current = { bookTime, autoPlay };
+        return;
+      }
+
       loadingTrackRef.current = true;
+      let next: { bookTime: number; autoPlay: boolean } | null = { bookTime, autoPlay };
 
       try {
-        const tracks = tracksRef.current;
-        const engine = engineRef.current;
-        const c = clientRef.current;
-        if (!c) return;
+        while (next) {
+          pendingSeekRef.current = null;
 
-        // Find which track contains this book time
-        let trackIdx = 0;
-        for (let i = tracks.length - 1; i >= 0; i--) {
-          if (bookTime >= tracks[i].startOffset) {
-            trackIdx = i;
-            break;
+          const targetTime = next.bookTime;
+          const shouldAutoPlay = next.autoPlay;
+          const tracks = tracksRef.current;
+          const engine = getEngine();
+          const c = clientRef.current;
+
+          if (c && tracks.length > 0) {
+            // Find which track contains this book time
+            let trackIdx = 0;
+            for (let i = tracks.length - 1; i >= 0; i--) {
+              if (targetTime >= tracks[i].startOffset) {
+                trackIdx = i;
+                break;
+              }
+            }
+
+            const localTime = targetTime - tracks[trackIdx].startOffset;
+            const needsTrackChange = trackIdx !== currentTrackIndexRef.current;
+
+            currentTrackIndexRef.current = trackIdx;
+            currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
+            loadedTrackIndexRef.current = trackIdx;
+
+            if (needsTrackChange) {
+              const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
+                ? tracks[trackIdx].contentUrl
+                : `${c.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c.authToken)}`;
+
+              engine.loadStream(trackUrl);
+              engine.setPlaybackRate(playbackRateRef.current);
+              engine.setVolume(volumeRef.current);
+              engine.seek(localTime);
+              setCurrentTime(targetTime);
+              setCurrentChapter(null);
+
+              if (shouldAutoPlay) {
+                await engine.play();
+                setIsPlaying(true);
+                isPlayingRef.current = true;
+                trackerRef.current?.setPlaying?.(true);
+              }
+            } else {
+              engine.seek(localTime);
+              setCurrentTime(targetTime);
+              setCurrentChapter(null);
+            }
           }
-        }
 
-        const localTime = bookTime - tracks[trackIdx].startOffset;
-        const needsTrackChange = trackIdx !== currentTrackIndexRef.current;
-
-        currentTrackIndexRef.current = trackIdx;
-        currentTrackStartOffsetRef.current = tracks[trackIdx].startOffset;
-        loadedTrackIndexRef.current = trackIdx;
-
-        if (needsTrackChange) {
-          const trackUrl = tracks[trackIdx].contentUrl.startsWith('http')
-            ? tracks[trackIdx].contentUrl
-            : `${c.serverUrl}${tracks[trackIdx].contentUrl}?token=${encodeURIComponent(c.authToken)}`;
-
-          engine.loadStream(trackUrl);
-          engine.setPlaybackRate(playbackRateRef.current);
-          engine.setVolume(volumeRef.current);
-          engine.seek(localTime);
-          setCurrentTime(bookTime);
-          setCurrentChapter(null);
-
-          if (autoPlay) {
-            await engine.play();
-            setIsPlaying(true);
-            isPlayingRef.current = true;
-          }
-        } else {
-          engine.seek(localTime);
-          setCurrentTime(bookTime);
-          setCurrentChapter(null);
+          next = pendingSeekRef.current;
         }
       } finally {
         loadingTrackRef.current = false;
       }
     },
-    []
+    [getEngine]
   );
 
   const seek = useCallback(
@@ -621,11 +823,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         return;
       }
       // Single track or HLS
-      engineRef.current.seek(time);
+      getEngine().seek(time);
       setCurrentTime(time);
       setCurrentChapter(null);
     },
-    [loadTrackAtTime]
+    [loadTrackAtTime, getEngine]
   );
 
   const seekToChapter = useCallback(
@@ -636,11 +838,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setCurrentChapter(chapter);
         return;
       }
-      engineRef.current.seek(chapter.start);
+      getEngine().seek(chapter.start);
       setCurrentTime(chapter.start);
       setCurrentChapter(chapter);
     },
-    [loadTrackAtTime]
+    [loadTrackAtTime, getEngine]
   );
 
   const nextChapter = useCallback(() => {
@@ -667,9 +869,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const applyPlaybackRate = useCallback((rate: PlaybackRate) => {
     setPlaybackRate(rate);
-    engineRef.current.setPlaybackRate(rate);
+    getEngine().setPlaybackRate(rate);
     window.api.settings.set({ defaultPlaybackRate: rate }).catch(() => {});
-  }, []);
+  }, [getEngine]);
 
   const cyclePlaybackRate = useCallback(() => {
     const currentIdx = PLAYBACK_RATES.indexOf(playbackRate);
@@ -684,9 +886,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const setVolume = useCallback((vol: number) => {
     const clamped = Math.max(0, Math.min(1, vol));
     setVolumeState(clamped);
-    engineRef.current.setVolume(clamped);
+    getEngine().setVolume(clamped);
     window.api.settings.set({ volume: clamped }).catch(() => {});
-  }, []);
+  }, [getEngine]);
 
   const toggleProgressMode = useCallback(() => {
     setProgressMode((mode) => {
@@ -701,13 +903,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!c || !currentBook) return;
 
     // Use absolute book time (engine returns local time, add track offset)
-    const bookTime = getBookTime(engineRef.current.getCurrentTime());
+    const bookTime = getBookTime(getEngine().getCurrentTime());
     const chapter = findChapter(bookTime);
     const title = chapter ? `Bookmark: ${chapter.title}` : `Bookmark at ${Math.floor(bookTime)}s`;
 
     await c.createBookmark(currentBook.id, bookTime, title);
     onCreated?.();
-  }, [currentBook, findChapter, getBookTime]);
+  }, [currentBook, findChapter, getBookTime, getEngine]);
 
   const value: PlayerContextType = {
     currentBook,

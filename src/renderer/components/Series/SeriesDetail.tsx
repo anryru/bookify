@@ -78,8 +78,7 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     if (isInSeries && isPlaying) {
       pause();
     } else if (isInSeries) {
-      const resumeTime = currentBook.progress?.currentTime;
-      await playBook(currentBook, resumeTime);
+      await playBook(currentBook);
     } else {
       const firstUnfinished = sortedBooks.find((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0);
       const startIndex = firstUnfinished ? sortedBooks.indexOf(firstUnfinished) : 0;

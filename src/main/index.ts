@@ -1,11 +1,13 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
+
+const FLUSH_TIMEOUT_MS = 3000
 
 let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 900,
@@ -19,15 +21,82 @@ function createWindow(): void {
     }
   })
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
-  } else {
-    mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+  mainWindow = win
+
+  let allowClose = false
+  let quitPending = false
+  let quitTimer: ReturnType<typeof setTimeout> | null = null
+
+  const closeWindow = () => {
+    allowClose = true
+    if (!win.isDestroyed()) {
+      win.close()
+    }
   }
 
-  mainWindow.on('closed', () => {
-    mainWindow = null
+  const finishQuit = async (result: { ok: boolean; error?: string }) => {
+    if (!quitPending) return
+
+    quitPending = false
+    if (quitTimer) {
+      clearTimeout(quitTimer)
+      quitTimer = null
+    }
+
+    if (result.ok) {
+      closeWindow()
+      return
+    }
+
+    try {
+      await dialog.showMessageBox(win, {
+        type: 'error',
+        title: 'Bookify',
+        message: 'Не удалось сохранить прогресс прослушивания',
+        detail: result.error || 'Сервер не ответил вовремя.',
+        buttons: ['OK'],
+      })
+    } finally {
+      closeWindow()
+    }
+  }
+
+  const onQuitReady = (_event: Electron.IpcMainEvent, result: { ok: boolean; error?: string }) => {
+    void finishQuit(result)
+  }
+  ipcMain.on('app:quit-ready', onQuitReady)
+
+  win.on('close', (event) => {
+    if (allowClose) return
+
+    event.preventDefault()
+
+    if (quitPending) return
+
+    quitPending = true
+    win.webContents.send('app:before-quit')
+    quitTimer = setTimeout(() => {
+      quitTimer = null
+      void finishQuit({ ok: false, error: 'timeout' })
+    }, FLUSH_TIMEOUT_MS)
   })
+
+  win.on('closed', () => {
+    if (quitTimer) {
+      clearTimeout(quitTimer)
+      quitTimer = null
+    }
+    ipcMain.removeListener('app:quit-ready', onQuitReady)
+    if (mainWindow === win) {
+      mainWindow = null
+    }
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  } else {
+    win.loadFile(path.join(__dirname, '../renderer/index.html'))
+  }
 }
 
 app.whenReady().then(() => {

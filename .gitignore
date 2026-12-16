@@ -38,3 +38,13 @@ npm-debug.log*
 
 # Electron
 *.asar
+
+# Tests
+test-results/
+playwright-report/
+
+# Local MCP configuration (may contain API keys)
+.mcp.json
+
+# Packaged builds
+release/

@@ -13,7 +13,8 @@
     "back": "Back",
     "next": "Next",
     "previous": "Previous",
-    "noItems": "No items yet"
+    "noItems": "No items yet",
+    "retry": "Retry"
   },
   "auth": {
     "title": "Bookify",

@@ -103,7 +103,20 @@ export class ABSClient {
         throw new Error(`HTTP ${response.status}: ${body}`);
       }
 
-      return response.json() as Promise<T>;
+      if (response.status === 204) {
+        return undefined as T;
+      }
+
+      const text = await response.text();
+      if (!text) {
+        return undefined as T;
+      }
+
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        throw new Error(`Invalid JSON response from ${path}`);
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         throw new Error(`Request timeout after ${timeoutMs}ms: ${path}`);
@@ -239,8 +252,11 @@ export class ABSClient {
       return await this.request<MediaProgress>(
         `/api/me/progress/${libraryItemId}`
       );
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('HTTP 404')) {
+        return null;
+      }
+      throw error;
     }
   }
 
@@ -275,48 +291,32 @@ export class ABSClient {
   }
 
   async getSeries(libraryId: string): Promise<Series[]> {
-    try {
-      const res = await this.request<{ results: Series[] }>(
-        `/api/libraries/${libraryId}/series?limit=1000`
-      );
-      return res.results;
-    } catch {
-      return [];
-    }
+    const res = await this.request<{ results: Series[] }>(
+      `/api/libraries/${libraryId}/series?limit=1000`
+    );
+    return res.results;
   }
 
   async getCollections(libraryId?: string): Promise<Collection[]> {
-    try {
-      const path = libraryId
-        ? `/api/libraries/${libraryId}/collections?limit=1000`
-        : '/api/collections?limit=1000';
-      const res = await this.request<{ results: Collection[] }>(path);
-      return res.results;
-    } catch {
-      return [];
-    }
+    const path = libraryId
+      ? `/api/libraries/${libraryId}/collections?limit=1000`
+      : '/api/collections?limit=1000';
+    const res = await this.request<{ results: Collection[] }>(path);
+    return res.results;
   }
 
   async getAuthors(libraryId: string): Promise<Author[]> {
-    try {
-      const res = await this.request<{ authors: Author[] }>(
-        `/api/libraries/${libraryId}/authors`
-      );
-      return res.authors;
-    } catch {
-      return [];
-    }
+    const res = await this.request<{ authors: Author[] }>(
+      `/api/libraries/${libraryId}/authors`
+    );
+    return res.authors;
   }
 
   async getNarrators(libraryId: string): Promise<Narrator[]> {
-    try {
-      const res = await this.request<{ narrators: Narrator[] }>(
-        `/api/libraries/${libraryId}/narrators`
-      );
-      return res.narrators;
-    } catch {
-      return [];
-    }
+    const res = await this.request<{ narrators: Narrator[] }>(
+      `/api/libraries/${libraryId}/narrators`
+    );
+    return res.narrators;
   }
 
   getAuthorImageUrl(authorId: string, ts?: number): string {

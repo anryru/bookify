@@ -45,8 +45,6 @@ export class ProgressTracker {
     const sessionId = this.sessionId;
     if (!sessionId) return;
 
-    let firstError: unknown = null;
-
     if (this.inFlight) {
       try {
         await this.inFlight;
@@ -56,27 +54,42 @@ export class ProgressTracker {
     }
 
     try {
-      await this.syncNow();
+      await this.retryFinalOperation(() => this.syncNow());
     } catch (error) {
-      firstError = error;
+      this.sessionId = null;
+      throw error;
     }
 
     try {
-      await this.client.closeSession(sessionId, {
-        currentTime,
-        timeListened: this.accumulatedMs / 1000,
-      });
+      await this.retryFinalOperation(() =>
+        this.client.closeSession(sessionId, {
+          currentTime,
+          timeListened: this.accumulatedMs / 1000,
+        })
+      );
     } catch (error) {
-      if (firstError === null) {
-        firstError = error;
-      }
+      this.sessionId = null;
+      throw error;
     }
 
     this.sessionId = null;
+  }
 
-    if (firstError !== null) {
-      throw firstError;
+  private async retryFinalOperation<T>(operation: () => Promise<T>): Promise<T> {
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await operation();
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 500));
+        }
+      }
     }
+
+    throw lastError;
   }
 
   updateCurrentTime(time: number): void {
@@ -96,6 +109,22 @@ export class ProgressTracker {
 
   getSessionId(): string | null {
     return this.sessionId;
+  }
+
+  async flushProgress(): Promise<void> {
+    if (!this.sessionId) return;
+
+    this.accumulate();
+
+    if (this.inFlight) {
+      try {
+        await this.inFlight;
+      } catch {
+        // The sync below retries with the accumulated time.
+      }
+    }
+
+    await this.syncNow();
   }
 
   private tick(): void {

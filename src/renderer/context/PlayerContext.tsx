@@ -14,6 +14,7 @@ import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession } from '../types/abs';
 import { loadLyrics, saveLyrics, type LyricsData } from '../services/lyricsLoader';
 import { clearPendingProgress, loadPendingProgress, savePendingProgress } from '../services/pendingProgress';
+import { notifyLibraryProgress } from '../services/libraryProgressBridge';
 import { registerSessionFlushHandler } from '../services/sessionFlush';
 import { useSettings } from './SettingsContext';
 
@@ -102,8 +103,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [currentChapter, setCurrentChapter] = useState<Chapter | null>(null);
   const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(1);
-  const [volume, setVolumeState] = useState(0.8);
-  const [progressMode, setProgressMode] = useState<'book' | 'chapter'>('book');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [queueActive, setQueueActive] = useState(false);
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
@@ -122,7 +121,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       droppedLyricsDataRef.current = null;
     }
   }, [lyrics]);
-  const { settings } = useSettings();
+  const { settings, updateSettings } = useSettings();
+  const volume = settings.volume;
+  const progressMode = settings.progressMode;
 
   const engineRef = useRef<AudioEngine | null>(null);
   const trackerRef = useRef<ProgressTracker | null>(null);
@@ -151,9 +152,46 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return engineRef.current;
   }, []);
 
+  const refreshServerProgress = useCallback(async (bookId?: string | null): Promise<void> => {
+    const c = clientRef.current;
+    if (!c || !bookId) return;
+
+    try {
+      const progress = await c.getProgress(bookId);
+      if (progress) {
+        notifyLibraryProgress(bookId, progress);
+      }
+    } catch {
+      // Keep the existing cached progress if the server cannot be reached.
+    }
+  }, []);
+
+  const flushProgressAndRefresh = useCallback(() => {
+    const tracker = trackerRef.current;
+    const bookId = currentBookRef.current?.id;
+    const flush = tracker?.flushProgress?.();
+
+    if (flush) {
+      void flush
+        .catch(() => {
+          // The cache refresh still runs; the next sync will retry.
+        })
+        .finally(() => {
+          void refreshServerProgress(bookId);
+        });
+    } else {
+      void refreshServerProgress(bookId);
+    }
+  }, [refreshServerProgress]);
+
   // Keep refs in sync with state
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
-  useEffect(() => { volumeRef.current = volume; }, [volume]);
+  useEffect(() => {
+    volumeRef.current = volume;
+    if (engineRef.current) {
+      engineRef.current.setVolume(volume);
+    }
+  }, [volume]);
   useEffect(() => { clientRef.current = client; }, [client]);
   useEffect(() => { currentBookRef.current = currentBook; }, [currentBook]);
 
@@ -250,28 +288,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     quittingRef.current = false;
   }, [flushPlayback]);
 
-  // Load persisted settings on mount
+  const finishCurrentBook = useCallback(() => {
+    void flushSession({ savePendingOnFailure: false }).then(() => {
+      const bookId = currentBookRef.current?.id;
+      if (bookId) {
+        void refreshServerProgress(bookId);
+      }
+    });
+  }, [flushSession, refreshServerProgress]);
+
+  // Load persisted default playback rate on mount
   useEffect(() => {
     window.api.settings.get().then((s) => {
-      const stored = s as Partial<{
-        volume: number;
-        defaultPlaybackRate: number;
-        progressMode: 'book' | 'chapter';
-      }>;
-      if (stored.volume !== undefined) {
-        const v = Math.max(0, Math.min(1, stored.volume));
-        setVolumeState(v);
-        volumeRef.current = v;
-      }
+      const stored = s as Partial<{ defaultPlaybackRate: number }>;
       if (stored.defaultPlaybackRate !== undefined) {
         const r = stored.defaultPlaybackRate as PlaybackRate;
         if (PLAYBACK_RATES.includes(r)) {
           setPlaybackRate(r);
           playbackRateRef.current = r;
         }
-      }
-      if (stored.progressMode !== undefined) {
-        setProgressMode(stored.progressMode);
       }
     }).catch(() => {});
   }, []);
@@ -310,7 +345,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         clearQueue();
         setIsPlaying(false);
         isPlayingRef.current = false;
-        void flushSession({ savePendingOnFailure: false });
+        finishCurrentBook();
         return;
       }
 
@@ -329,7 +364,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         clearQueue();
         setIsPlaying(false);
         isPlayingRef.current = false;
-        void flushSession({ savePendingOnFailure: false });
+        finishCurrentBook();
         return;
       }
 
@@ -371,7 +406,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         engineRef.current = null;
       }
     };
-  }, [findChapter, flushSession, getEngine]);
+  }, [findChapter, finishCurrentBook, flushSession, getEngine]);
 
   // Register the flush handler used by SettingsContext before disconnecting.
   useEffect(() => {
@@ -383,9 +418,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The main process asks the renderer to save and close the active session before quitting.
   useEffect(() => {
-    const unsubscribe = window.electron?.onBeforeQuit?.(() => {
-      void handleBeforeQuit();
-    });
+    const unsubscribe = window.electron?.onBeforeQuit?.(() => handleBeforeQuit());
     return () => {
       unsubscribe?.();
     };
@@ -565,6 +598,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       // Always fetch fresh progress from server for this book
       const serverProgress = await c.getProgress(book.id);
+      if (serverProgress) {
+        notifyLibraryProgress(book.id, serverProgress);
+      }
 
       // Priority: explicit resume target > fresh server progress > play response > cached progress
       let timeToResume = resumeTime;
@@ -714,7 +750,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setIsPlaying(false);
     isPlayingRef.current = false;
     trackerRef.current?.setPlaying?.(false);
-  }, [getEngine]);
+    flushProgressAndRefresh();
+  }, [getEngine, flushProgressAndRefresh]);
 
   const togglePlay = useCallback(() => {
     const engine = getEngine();
@@ -724,6 +761,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       isPlayingRef.current = false;
       trackerRef.current?.setPlaying?.(false);
+      flushProgressAndRefresh();
       return;
     }
 
@@ -739,7 +777,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         isPlayingRef.current = false;
         trackerRef.current?.setPlaying?.(false);
       });
-  }, [getEngine]);
+  }, [getEngine, flushProgressAndRefresh]);
 
   // Helper: load a specific track by absolute book time, seek to local position, and optionally resume playback
   const loadTrackAtTime = useCallback(
@@ -885,18 +923,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const setVolume = useCallback((vol: number) => {
     const clamped = Math.max(0, Math.min(1, vol));
-    setVolumeState(clamped);
+    volumeRef.current = clamped;
     getEngine().setVolume(clamped);
-    window.api.settings.set({ volume: clamped }).catch(() => {});
-  }, [getEngine]);
+    if (updateSettings) {
+      updateSettings({ volume: clamped });
+    } else {
+      window.api.settings.set({ volume: clamped }).catch(() => {});
+    }
+  }, [getEngine, updateSettings]);
 
   const toggleProgressMode = useCallback(() => {
-    setProgressMode((mode) => {
-      const next = mode === 'book' ? 'chapter' : 'book';
+    const next = progressMode === 'book' ? 'chapter' : 'book';
+    if (updateSettings) {
+      updateSettings({ progressMode: next });
+    } else {
       window.api.settings.set({ progressMode: next }).catch(() => {});
-      return next;
-    });
-  }, []);
+    }
+  }, [progressMode, updateSettings]);
 
   const bookmark = useCallback(async (onCreated?: () => void) => {
     const c = clientRef.current;

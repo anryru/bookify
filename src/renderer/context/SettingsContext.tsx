@@ -37,7 +37,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     window.api.settings
       .get()
       .then((stored) => {
-        setSettings({ ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) });
+        const next = { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
+        setSettings(next);
+        if (next.language) {
+          i18n.changeLanguage(next.language).catch(() => {});
+        }
       })
       .catch(() => {
         // keep defaults

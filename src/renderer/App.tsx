@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
@@ -29,9 +30,10 @@ import type { LibraryItem, Series, Collection, Author, Narrator } from './types/
 
 function AppContent() {
   const { isAuthenticated, isLoading, client } = useAuth();
-  const { books, inProgress, refreshBookmarks, series: librarySeries } = useLibrary();
+  const { books, inProgress, refreshBookmarks, series: librarySeries, error: libraryError, refresh: refreshLibrary } = useLibrary();
   const { settings } = useSettings();
   const player = usePlayer();
+  const { t } = useTranslation();
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
@@ -205,15 +207,54 @@ function AppContent() {
 
   const themeMode: ThemeMode = settings.theme ?? 'dark';
 
+  const content = (
+    <>
+      {libraryError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            padding: '10px 32px',
+            backgroundColor: 'rgba(231, 76, 60, 0.12)',
+            borderBottom: '1px solid var(--theme-border, #333)',
+            color: '#e74c3c',
+            fontSize: 14,
+          }}
+        >
+          <span>{t('common.error')}: {libraryError}</span>
+          <button
+            type="button"
+            onClick={() => { void refreshLibrary(); }}
+            style={{
+              backgroundColor: 'var(--theme-bg-input, #2a2a2a)',
+              color: 'var(--theme-text, #fff)',
+              border: 'none',
+              borderRadius: 6,
+              padding: '6px 14px',
+              cursor: 'pointer',
+              fontSize: 14,
+            }}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+      {renderContent()}
+    </>
+  );
+
   return (
     <ThemeProvider design={settings.design} themeMode={themeMode}>
       {isGrimoire ? (
         <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
-          {renderContent()}
+          {content}
         </GrimoireLayout>
       ) : (
         <AppLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
-          {renderContent()}
+          {content}
         </AppLayout>
       )}
     </ThemeProvider>

@@ -95,7 +95,7 @@ interface StatsPageProps {
 
 export function StatsPage({ onBookClick }: StatsPageProps) {
   const { t } = useTranslation();
-  const { stats, loading, error } = useStats();
+  const { stats, loading, error, refresh } = useStats();
   const { client } = useAuth();
   const theme = useTheme();
 
@@ -377,8 +377,23 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
 
   if (error) {
     return (
-      <div style={PAGE_STYLE}>
+      <div style={PAGE_STYLE} role="alert">
         <p style={{ color: theme.colors.danger, fontSize: theme.fonts.sizeLg }}>{t('common.error')}: {error}</p>
+        <button
+          type="button"
+          onClick={() => { void refresh(); }}
+          style={{
+            backgroundColor: theme.colors.bgInput,
+            color: theme.colors.textSecondary,
+            border: 'none',
+            borderRadius: theme.radius.md,
+            padding: '8px 16px',
+            fontSize: theme.fonts.sizeMd,
+            cursor: 'pointer',
+          }}
+        >
+          {t('common.retry')}
+        </button>
       </div>
     );
   }

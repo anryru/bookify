@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "npm run build && playwright test",
+    "version:patch": "npm version patch --no-git-tag-version",
     "dist": "npm run build && electron-builder",
     "dist:portable": "npm run build && electron-builder --win portable",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit"

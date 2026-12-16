@@ -1,15 +1,53 @@
 name: Build and Release
 
+# Runs only when a GitHub Release is created. Feature pushes to develop or main
+# run the CI workflow and never create a release.
 on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
+  verify-release-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify the release comes from main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git fetch origin main --tags --force
+          if ! git merge-base --is-ancestor "${RELEASE_TAG}^{commit}" origin/main; then
+            echo "::error::Release tag $RELEASE_TAG is not contained in main. Releases must be created from main."
+            exit 1
+          fi
+
+      - name: Verify package version was bumped
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/check-release-version.mjs
+
   build-windows:
+    needs: verify-release-source
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -36,10 +74,13 @@ jobs:
             release/*.blockmap
 
   build-linux:
+    needs: verify-release-source
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -66,10 +107,13 @@ jobs:
             release/*.blockmap
 
   build-macos:
+    needs: verify-release-source
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -97,7 +141,7 @@ jobs:
             release/*.blockmap
 
   attach-to-release:
-    needs: [build-windows, build-linux, build-macos]
+    needs: [verify-release-source, build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -110,17 +110,6 @@ export function SettingsPage() {
     textAlign: 'right' as const,
   };
 
-  const TOGGLE_STYLE = (on: boolean): CSSProperties => ({
-    width: 44, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer',
-    background: on ? theme.colors.accent : theme.colors.bgInput,
-    position: 'relative' as const, transition: 'background 0.15s', flexShrink: 0,
-  });
-
-  const TOGGLE_KNOB_STYLE = (on: boolean): CSSProperties => ({
-    width: 20, height: 20, borderRadius: '50%', background: theme.colors.textPrimary,
-    position: 'absolute' as const, top: 2, left: on ? 22 : 2, transition: 'left 0.15s',
-  });
-
   const BUTTON_STYLE: CSSProperties = {
     backgroundColor: theme.colors.bgInput,
     color: theme.colors.textSecondary,
@@ -233,13 +222,6 @@ export function SettingsPage() {
               <option value="chapter">{t('player.chapterProgress')}</option>
             </select>
           </div>
-          <div style={ROW_STYLE}>
-            <span style={LABEL_STYLE}>{t('settings.autoPause')}</span>
-            <button style={TOGGLE_STYLE(settings.autoPauseOnMinimize)}
-              onClick={() => updateSettings({ autoPauseOnMinimize: !settings.autoPauseOnMinimize })}>
-              <div style={TOGGLE_KNOB_STYLE(settings.autoPauseOnMinimize)} />
-            </button>
-          </div>
         </div>
       </div>
 
@@ -295,13 +277,6 @@ export function SettingsPage() {
         <h3 style={SECTION_TITLE_STYLE}>{t('settings.bookLyrics')}</h3>
         <div style={CARD_STYLE}>
           <div style={ROW_STYLE}>
-            <span style={LABEL_STYLE}>{t('settings.bookLyricsEnabled')}</span>
-            <button style={TOGGLE_STYLE(settings.bookLyricsEnabled)}
-              onClick={() => updateSettings({ bookLyricsEnabled: !settings.bookLyricsEnabled })}>
-              <div style={TOGGLE_KNOB_STYLE(settings.bookLyricsEnabled)} />
-            </button>
-          </div>
-          <div style={ROW_STYLE}>
             <span style={LABEL_STYLE}>{t('settings.bookLyricsPath')}</span>
           </div>
           <div style={PATH_ROW_STYLE}>
@@ -312,22 +287,6 @@ export function SettingsPage() {
                 updateSettings({ bookLyricsPath: result });
               }
             }}>{t('settings.browse')}</button>
-          </div>
-        </div>
-      </div>
-
-      {/* SYNC */}
-      <div style={SECTION_STYLE}>
-        <h3 style={SECTION_TITLE_STYLE}>{t('settings.sync')}</h3>
-        <div style={CARD_STYLE}>
-          <div style={ROW_STYLE}>
-            <span style={LABEL_STYLE}>{t('settings.syncInterval')}</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'flex-end' }}>
-              <input type="range" min={5} max={60} step={5} value={settings.syncInterval}
-                onChange={(e) => updateSettings({ syncInterval: Number(e.target.value) })}
-                style={RANGE_STYLE} />
-              <span style={RANGE_VALUE_STYLE}>{settings.syncInterval}s</span>
-            </div>
           </div>
         </div>
       </div>

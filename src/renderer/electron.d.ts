@@ -1,25 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-interface */
-import type * as CSS from 'csstype';
-
-type DesignId = 'obsidian' | 'grimoire';
-
-interface AppSettings {
-  serverUrl: string;
-  token: string;
-  userId: string;
-  username: string;
-  volume: number;
-  playbackRate: number;
-  defaultPlaybackRate: number;
-  progressMode: 'book' | 'chapter';
-  theme: 'dark' | 'light' | 'system';
-  design: DesignId;
-  language: 'en' | 'ru';
-  syncInterval: number;
-  autoPauseOnMinimize: boolean;
-  bookLyricsEnabled: boolean;
-  bookLyricsPath: string;
-}
+import type { AppSettings } from '../shared/settings';
 
 declare global {
   namespace React {
@@ -34,9 +13,6 @@ declare global {
         get: () => Promise<AppSettings>;
         set: (partial: Partial<AppSettings>) => Promise<void>;
         clear: () => Promise<void>;
-      };
-      download: {
-        requestDownload: (itemId: string, serverUrl: string, token: string) => Promise<{ success: boolean; path?: string; error?: string }>;
       };
       lyrics: {
         read: (filePath: string) => Promise<{ success: boolean; data?: string; error?: string }>;

@@ -1,5 +1,4 @@
 import Hls from 'hls.js';
-import { debug } from '../utils/debug';
 
 export class AudioEngine {
   private hls: Hls | null = null;
@@ -16,9 +15,6 @@ export class AudioEngine {
   }
 
   private setupAudioListeners(): void {
-    this.audio.addEventListener('canplay', () => {
-      debug('Audio canplay, duration:', this.audio.duration);
-    });
     this.audio.addEventListener('timeupdate', () => {
       this.timeUpdateCallback?.(this.audio.currentTime);
     });
@@ -81,13 +77,9 @@ export class AudioEngine {
 
   play(): Promise<void> {
     if (this.destroyed || !this.audio.src) return Promise.resolve();
-    debug('play() called, readyState:', this.audio.readyState, 'src:', this.audio.src?.slice(-40));
     if (this.audio.readyState >= 3) {
       // HAVE_FUTURE_DATA or HAVE_ENOUGH_DATA — can play immediately
-      return this.audio.play().then(() => {
-        debug('play() immediate success');
-      }).catch((err) => {
-        debug('play() immediate failed:', err.message);
+      return this.audio.play().catch((err) => {
         this.errorCallback?.(err.message || 'Play failed');
       });
     }
@@ -98,10 +90,8 @@ export class AudioEngine {
         this.audio.removeEventListener('error', onError);
         if (this.destroyed) { resolve(); return; }
         this.audio.play().then(() => {
-          debug('play() deferred success');
           resolve();
         }).catch((err) => {
-          debug('play() deferred failed:', err.message);
           this.errorCallback?.(err.message || 'Play failed');
           resolve();
         });

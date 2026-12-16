@@ -1,14 +1,12 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePlayer } from '../../context/PlayerContext';
 import { useAuth } from '../../context/AuthContext';
-import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { SeriesCover } from '../Series/SeriesCover';
 import { BookList } from '../Book/BookList';
 import type { Collection, LibraryItem } from '../../types/abs';
-import { debug } from '../../utils/debug';
 
 interface CollectionDetailProps {
   collection: Collection;
@@ -20,7 +18,6 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
   const { t } = useTranslation();
   const { playBook, playQueue, pause, currentBook, isPlaying, queueActive } = usePlayer();
   const { user } = useAuth();
-  const { books: libraryBooks } = useLibrary();
   const theme = useTheme();
 
   const progressMap = useMemo(() => {
@@ -43,11 +40,6 @@ export function CollectionDetail({ collection, onBack, onBookClick }: Collection
   const isInCollection = !!currentBook && queueActive && collectionBookIds.has(currentBook.id);
   const hasProgress = useMemo(() => sortedBooks.some((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0), [sortedBooks]);
   const showResume = isInCollection || hasProgress;
-
-  useEffect(() => {
-    const booksWithProgress = sortedBooks.filter((b) => b.progress && !b.progress.isFinished && b.progress.currentTime > 0).map((b) => ({ id: b.id, name: b.name, currentTime: b.progress!.currentTime }));
-    debug('CollectionDetail:', { collectionName: collection.name, sortedCount: sortedBooks.length, hasProgress, isInCollection, isPlaying, queueActive, currentBookId: currentBook?.id, showResume, progressMapSize: progressMap.size, booksWithProgress });
-  }, [showResume, hasProgress, isInCollection, isPlaying, queueActive, currentBook, sortedBooks, collection.name, progressMap.size]);
 
   const handlePlayAll = async () => {
     if (isInCollection && isPlaying) { pause(); }

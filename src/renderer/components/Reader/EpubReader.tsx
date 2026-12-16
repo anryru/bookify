@@ -63,12 +63,6 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
         const hrefs: string[] = [];
         book.spine.each((item: any) => hrefs.push(item.href));
-        console.log('Total sections:', hrefs.length);
-
-        // Debug: explore the book archive structure
-        console.log('book.archive keys:', Object.keys(book.archive || {}));
-        console.log('book.archive.resources:', book.archive?.resources?.length);
-        console.log('book.archive.files:', Object.keys(book.archive?.files || {}).length);
 
         // Build a map of all image resources in the EPUB as data URLs
         const hrefToDataUrl = new Map<string, string>();
@@ -79,12 +73,6 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           if (zip?.files) {
             imageFiles = Object.keys(zip.files)
               .filter(f => /\.(png|jpg|jpeg|gif|svg|webp|bmp)$/i.test(f));
-            console.log('Zip files sample:', Object.keys(zip.files).slice(0, 10));
-          }
-
-          console.log('Found', imageFiles.length, 'image files in EPUB');
-          if (imageFiles.length > 0) {
-            console.log('Sample images:', imageFiles.slice(0, 5));
           }
 
           for (const filePath of imageFiles) {
@@ -106,7 +94,6 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
               console.warn('Failed to load image:', filePath, e);
             }
           }
-          console.log('Cached', hrefToDataUrl.size, 'image resources');
         } catch (e) {
           console.warn('Error building image cache:', e);
         }
@@ -148,7 +135,6 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
             });
 
             sectionHTMLs.push(htmlStr);
-            console.log('Rendered:', href, 'len:', htmlStr.length);
           } catch (err) {
             console.error('Error rendering section:', href, err);
             sectionHTMLs.push('');

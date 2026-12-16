@@ -54,8 +54,6 @@ export interface ListeningSession {
     deviceName: string;
   };
 }
-import { debug } from '../utils/debug';
-
 export class ABSClient {
   private baseUrl: string;
   private token: string;
@@ -272,8 +270,7 @@ export class ABSClient {
         `/api/libraries/${libraryId}/series?limit=1000`
       );
       return res.results;
-    } catch (err) {
-      debug(`getSeries failed for library ${libraryId}:`, err);
+    } catch {
       return [];
     }
   }
@@ -285,8 +282,7 @@ export class ABSClient {
         : '/api/collections?limit=1000';
       const res = await this.request<{ results: Collection[] }>(path);
       return res.results;
-    } catch (err) {
-      debug(`getCollections failed:`, err);
+    } catch {
       return [];
     }
   }
@@ -297,8 +293,7 @@ export class ABSClient {
         `/api/libraries/${libraryId}/authors`
       );
       return res.authors;
-    } catch (err) {
-      debug(`getAuthors failed for library ${libraryId}:`, err);
+    } catch {
       return [];
     }
   }
@@ -309,8 +304,7 @@ export class ABSClient {
         `/api/libraries/${libraryId}/narrators`
       );
       return res.narrators;
-    } catch (err) {
-      debug(`getNarrators failed for library ${libraryId}:`, err);
+    } catch {
       return [];
     }
   }
@@ -322,28 +316,6 @@ export class ABSClient {
 
   async getListeningStats(): Promise<ListeningStats> {
     return this.request<ListeningStats>('/api/me/listening-stats', {}, 30000);
-  }
-
-  async getListeningSessions(itemsPerPage = 10, page = 0): Promise<{
-    total: number;
-    numPages: number;
-    page: number;
-    itemsPerPage: number;
-    sessions: ListeningSession[];
-  }> {
-    return this.request(`/api/me/listening-sessions?itemsPerPage=${itemsPerPage}&page=${page}`);
-  }
-
-  async downloadItem(itemId: string): Promise<Array<{ name: string; url: string }>> {
-    const res = await this.request<{ files: Array<{ name: string; url: string }> }>(
-      `/api/items/${itemId}/download`,
-      { method: 'POST' }
-    );
-    return res.files;
-  }
-
-  getEbookDownloadUrl(itemId: string): string {
-    return `${this.baseUrl}/api/items/${itemId}/ebook?token=${this.token}`;
   }
 
 }

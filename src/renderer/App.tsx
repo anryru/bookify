@@ -229,7 +229,6 @@ function GlobalDragDropGuard() {
     const onDrop = (e: DragEvent) => {
       // Only prevent default if files are present — lets the event reach inner elements
       if (e.dataTransfer && e.dataTransfer.types.includes('Files')) {
-        console.log('[drag] body drop intercepted, files:', e.dataTransfer.files?.length);
         e.preventDefault();
         // Dispatch a custom event so LyricsPanel can pick it up
         const customEvent = new CustomEvent('file-drop', {

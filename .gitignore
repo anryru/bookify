@@ -1,11 +1,11 @@
 # Dependencies
 node_modules/
-package-lock.json
 
 # Build output
 dist/
 out/
 build/
+*.tsbuildinfo
 *.exe
 *.zip
 

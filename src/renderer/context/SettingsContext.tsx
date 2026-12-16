@@ -8,45 +8,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
-import type { DesignId } from '../theme/ThemeContext';
-
-export interface AppSettings {
-  serverUrl: string;
-  token: string;
-  userId: string;
-  username: string;
-  volume: number;
-  playbackRate: number;
-  defaultPlaybackRate: number;
-  progressMode: 'book' | 'chapter';
-  theme: 'dark' | 'light' | 'system';
-  design: DesignId;
-  language: 'en' | 'ru';
-  syncInterval: number;
-  autoPauseOnMinimize: boolean;
-  bookLyricsEnabled: boolean;
-  bookLyricsPath: string;
-  gridDensity: 'compact' | 'comfortable';
-}
-
-const DEFAULT_SETTINGS: AppSettings = {
-  serverUrl: '',
-  token: '',
-  userId: '',
-  username: '',
-  volume: 0.8,
-  playbackRate: 1.0,
-  defaultPlaybackRate: 1.0,
-  progressMode: 'book',
-  theme: 'dark',
-  design: 'obsidian',
-  language: 'en',
-  syncInterval: 10,
-  autoPauseOnMinimize: false,
-  bookLyricsEnabled: false,
-  bookLyricsPath: '',
-  gridDensity: 'comfortable',
-};
+import { DEFAULT_SETTINGS, type AppSettings } from '../../shared/settings';
 
 interface SettingsContextValue {
   settings: AppSettings;

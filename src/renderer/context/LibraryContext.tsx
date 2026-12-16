@@ -87,18 +87,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const loadInitial = useCallback(async () => {
     if (!client) {
-      console.log('[LibraryContext] loadInitial early return — no client');
       return;
     }
 
     // Prevent concurrent calls (React StrictMode, rapid auth changes, etc.)
     if (loadingInitialRef.current) {
-      console.log('[LibraryContext] loadInitial already in progress, skipping');
       return;
     }
     loadingInitialRef.current = true;
 
-    console.log('[LibraryContext] loadInitial start');
     setLoading(true);
     setError(null);
     setBooks([]);
@@ -123,13 +120,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         console.warn('[LibraryContext] getInProgressItems failed (non-fatal):', progressResult.reason);
       }
 
-      console.log('[LibraryContext] libs:', libs.length, 'in-progress:', progressItems.length);
       setLibraries(libs);
       setInProgress(progressItems);
 
       // Fetch first batch of books (limit=50 per library)
       const bookLibraries = libs.filter((lib) => lib.mediaType === 'book');
-      console.log('[LibraryContext] bookLibraries:', bookLibraries.length);
 
       if (bookLibraries.length === 0) {
         console.warn('[LibraryContext] no book libraries found — nothing to load');
@@ -150,14 +145,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           firstBatch.push(...result.value.items);
           bookOffsetsRef.current.set(bookLibraries[i].id, result.value.items.length);
           totalBooksRef.current += result.value.total;
-          console.log('[LibraryContext] lib:', bookLibraries[i].id, 'items:', result.value.items.length, 'total:', result.value.total);
         } else {
           console.error('[LibraryContext] getLibraryItems failed for', bookLibraries[i].id, ':', result.reason);
           bookOffsetsRef.current.set(bookLibraries[i].id, 0);
         }
       }
 
-      console.log('[LibraryContext] firstBatch total:', firstBatch.length, 'totalBooks:', totalBooksRef.current);
       setBooks(firstBatch);
       buildRecentlyAdded(firstBatch);
       setHasMoreBooks(firstBatch.length < totalBooksRef.current);
@@ -170,10 +163,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         Promise.allSettled(bookLibraries.map((lib) => client.getNarrators(lib.id))),
       ]);
 
-      const extractFulfilled = <T,>(settled: PromiseSettledResult<PromiseSettledResult<T>[]>): T[] => {
+      const extractFulfilled = <T,>(settled: PromiseSettledResult<PromiseSettledResult<T[]>[]>): T[] => {
         if (settled.status === 'rejected') return [];
         return settled.value
-          .filter((r): r is PromiseFulfilledResult<T> => r.status === 'fulfilled')
+          .filter((r): r is PromiseFulfilledResult<T[]> => r.status === 'fulfilled')
           .flatMap((r) => r.value);
       };
 
@@ -200,7 +193,6 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setError(message);
     } finally {
       loadingInitialRef.current = false;
-      console.log('[LibraryContext] loadInitial done, setting loading=false');
       setLoading(false);
     }
   }, [client, buildRecentlyAdded]);
@@ -283,7 +275,6 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   useEffect(() => { loadInitialRef.current = loadInitial; }, [loadInitial]);
 
   useEffect(() => {
-    console.log('[LibraryContext] auth effect — isAuthenticated:', isAuthenticated, 'client:', !!client, 'user:', !!user);
     if (isAuthenticated) {
       loadInitialRef.current();
     } else {

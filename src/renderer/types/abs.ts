@@ -28,6 +28,16 @@ export interface EbookFile {
   relPath: string;
   extension: string;
   format: string; // 'epub' | 'pdf' | 'mobi' | 'azw3' | 'txt' | 'cbz' | string
+  // Present in newer Audiobookshelf responses; older Bookify fixtures use
+  // filename/path/extension/format at the top level.
+  ebookFormat?: string;
+  metadata?: {
+    filename?: string;
+    ext?: string;
+    path?: string;
+    relPath?: string;
+    size?: number;
+  };
   addedAt: number;
   updatedAt: number;
   size: number;

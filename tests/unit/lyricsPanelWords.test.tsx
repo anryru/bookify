@@ -299,6 +299,41 @@ describe('LyricsPanel word-level lyrics', () => {
     expect(state.start).not.toHaveBeenCalled();
   });
 
+  it('recognizes EPUB metadata from newer ABS item responses', async () => {
+    const absBook = {
+      ...book,
+      media: {
+        ...book.media,
+        ebookFile: {
+          ino: 'ino-1',
+          ebookFormat: 'epub',
+          metadata: { filename: 'book.epub', ext: '.epub' },
+          addedAt: 0,
+          updatedAt: 0,
+          size: 100,
+        },
+      },
+    } as LibraryItem;
+    state.player = makePlayer({
+      lyrics: null,
+      isPlaying: false,
+      currentTime: 0,
+      viewedBook: absBook,
+      currentBook: null,
+    });
+
+    render(<LyricsPanel />);
+
+    const button = await screen.findByRole('button', { name: /generate/i });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(state.start).toHaveBeenCalled();
+    });
+    expect(state.start.mock.calls[0][0]).toBe('book-1');
+  });
+
   it('disables generation when no syncer URL is configured', async () => {
     state.settings = {
       ...state.settings,

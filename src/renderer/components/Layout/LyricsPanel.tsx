@@ -37,10 +37,17 @@ const TERMINAL_STATUSES: LyricsSyncerJobStatus[] = ['done', 'failed', 'cancelled
 function hasEpubEbook(book: LibraryItem | null | undefined): boolean {
   const file = book?.media?.ebookFile;
   if (!file) return false;
+
+  const format = file.format ?? file.ebookFormat ?? file.metadata?.ext;
+  const extension = file.extension ?? file.metadata?.ext ?? file.metadata?.filename;
+  const normalizedFormat = format?.replace(/^\./, '').toLowerCase();
+  const normalizedExtension = extension?.toLowerCase();
+
   return (
-    file.format?.toLowerCase() === 'epub' ||
-    file.extension?.toLowerCase() === '.epub' ||
-    file.extension?.toLowerCase() === 'epub'
+    normalizedFormat === 'epub' ||
+    normalizedExtension === 'epub' ||
+    normalizedExtension === '.epub' ||
+    normalizedExtension?.endsWith('.epub') === true
   );
 }
 

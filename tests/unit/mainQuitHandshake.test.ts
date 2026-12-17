@@ -107,6 +107,10 @@ vi.mock('../../src/main/store', () => ({
   getSettings: vi.fn(() => ({})),
   setSettings: vi.fn(),
   clearSettings: vi.fn(),
+  getLyricsSyncerApiKey: vi.fn(() => ''),
+  setLyricsSyncerApiKey: vi.fn(),
+  getPersistedLyricsSyncerJobs: vi.fn(() => []),
+  setPersistedLyricsSyncerJobs: vi.fn(),
 }));
 
 async function loadMainWindow() {

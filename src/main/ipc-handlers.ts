@@ -1,12 +1,110 @@
 import { ipcMain, BrowserWindow, dialog } from 'electron';
-import { getSettings, setSettings, clearSettings } from './store';
+import {
+  getSettings,
+  setSettings,
+  clearSettings,
+  getLyricsSyncerApiKey,
+  setLyricsSyncerApiKey,
+  getPersistedLyricsSyncerJobs,
+  setPersistedLyricsSyncerJobs,
+} from './store';
+import { LyricsSyncerClient } from './lyricsSyncerClient';
+import { LyricsSyncerService } from './lyricsSyncerService';
+import type {
+  LyricsSyncerStartOptions,
+  LyricsSyncerUpdate,
+} from '../shared/lyricsSyncer';
 import * as fs from 'fs';
 import * as path from 'path';
+
+let lyricsSyncerService: LyricsSyncerService | null = null;
+
+function getLyricsSyncerService(): LyricsSyncerService {
+  if (!lyricsSyncerService) {
+    lyricsSyncerService = new LyricsSyncerService({
+      getClient: () => {
+        const settings = getSettings();
+        const url = settings.lyricsSyncerUrl?.trim();
+        const apiKey = getLyricsSyncerApiKey();
+        if (!url || !apiKey) return null;
+        return new LyricsSyncerClient({
+          baseUrl: url,
+          apiKey,
+        });
+      },
+      getBookLyricsPath: () => getSettings().bookLyricsPath?.trim() || '',
+      saveResult: (dir, filename, data) => {
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        fs.writeFileSync(
+          path.join(dir, filename),
+          JSON.stringify(data, null, 2),
+          'utf-8'
+        );
+      },
+      getPersistedJobs: getPersistedLyricsSyncerJobs,
+      setPersistedJobs: setPersistedLyricsSyncerJobs,
+      emitUpdate: (update: LyricsSyncerUpdate) => {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) {
+            win.webContents.send('lyrics-syncer:update', update);
+          }
+        }
+      },
+    });
+  }
+  return lyricsSyncerService;
+}
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('settings:get', () => getSettings());
   ipcMain.handle('settings:set', (_event, partial) => setSettings(partial));
   ipcMain.handle('settings:clear', () => clearSettings());
+
+  ipcMain.handle(
+    'lyrics-syncer:start',
+    (_event, libraryItemId: string, options?: LyricsSyncerStartOptions) => {
+      if (typeof libraryItemId !== 'string' || !libraryItemId) {
+        throw new Error('libraryItemId is required');
+      }
+      return getLyricsSyncerService().startGeneration(libraryItemId, options);
+    }
+  );
+
+  ipcMain.handle('lyrics-syncer:cancel', async (_event, libraryItemId: string) => {
+    await getLyricsSyncerService().cancelGeneration(libraryItemId);
+  });
+
+  ipcMain.handle('lyrics-syncer:status', (_event, libraryItemId: string) => {
+    return getLyricsSyncerService().getStatus(libraryItemId);
+  });
+
+  ipcMain.handle('lyrics-syncer:test', async () => {
+    const settings = getSettings();
+    const url = settings.lyricsSyncerUrl?.trim();
+    if (!url) {
+      return { ok: false, error: 'Lyrics syncer URL is not configured' };
+    }
+    const apiKey = getLyricsSyncerApiKey();
+    if (!apiKey) {
+      return { ok: false, error: 'Lyrics syncer API key is not configured' };
+    }
+    const client = new LyricsSyncerClient({
+      baseUrl: url,
+      apiKey,
+    });
+    return client.testConnection();
+  });
+
+  ipcMain.handle('lyrics-syncer:set-api-key', (_event, apiKey: string) => {
+    if (typeof apiKey !== 'string') {
+      throw new Error('API key must be a string');
+    }
+    setLyricsSyncerApiKey(apiKey);
+  });
+
+  void getLyricsSyncerService().resume();
 
   ipcMain.handle('window:minimize', () => {
     BrowserWindow.getFocusedWindow()?.minimize();

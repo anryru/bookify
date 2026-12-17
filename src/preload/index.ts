@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { LyricsSyncerUpdate } from '../shared/lyricsSyncer';
 
 contextBridge.exposeInMainWorld('api', {
   settings: {
@@ -10,6 +11,23 @@ contextBridge.exposeInMainWorld('api', {
     read: (filePath: string) => ipcRenderer.invoke('lyrics:read', filePath),
     write: (dir: string, filename: string, content: string) => ipcRenderer.invoke('lyrics:write', dir, filename, content),
     browse: () => ipcRenderer.invoke('lyrics:browse'),
+  },
+  lyricsSyncer: {
+    start: (libraryItemId: string, options?: { force?: boolean; language?: string }) =>
+      ipcRenderer.invoke('lyrics-syncer:start', libraryItemId, options),
+    cancel: (libraryItemId: string) => ipcRenderer.invoke('lyrics-syncer:cancel', libraryItemId),
+    getStatus: (libraryItemId: string) => ipcRenderer.invoke('lyrics-syncer:status', libraryItemId),
+    testConnection: () => ipcRenderer.invoke('lyrics-syncer:test'),
+    setApiKey: (apiKey: string) => ipcRenderer.invoke('lyrics-syncer:set-api-key', apiKey),
+    onUpdate: (callback: (update: LyricsSyncerUpdate) => void) => {
+      const listener = (_event: unknown, update: LyricsSyncerUpdate) => {
+        callback(update);
+      };
+      ipcRenderer.on('lyrics-syncer:update', listener);
+      return () => {
+        ipcRenderer.removeListener('lyrics-syncer:update', listener);
+      };
+    },
   },
 });
 

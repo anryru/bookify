@@ -1,4 +1,10 @@
 import type { AppSettings } from '../shared/settings';
+import type {
+  LyricsSyncerJobStartResponse,
+  LyricsSyncerStartOptions,
+  LyricsSyncerTestResult,
+  LyricsSyncerUpdate,
+} from '../shared/lyricsSyncer';
 
 declare global {
   namespace React {
@@ -18,6 +24,17 @@ declare global {
         read: (filePath: string) => Promise<{ success: boolean; data?: string; error?: string }>;
         write: (dir: string, filename: string, content: string) => Promise<{ success: boolean; error?: string }>;
         browse: () => Promise<string | null>;
+      };
+      lyricsSyncer: {
+        start: (
+          libraryItemId: string,
+          options?: LyricsSyncerStartOptions
+        ) => Promise<LyricsSyncerJobStartResponse>;
+        cancel: (libraryItemId: string) => Promise<void>;
+        getStatus: (libraryItemId: string) => Promise<LyricsSyncerUpdate | null>;
+        testConnection: () => Promise<LyricsSyncerTestResult>;
+        setApiKey: (apiKey: string) => Promise<void>;
+        onUpdate: (callback: (update: LyricsSyncerUpdate) => void) => () => void;
       };
     };
     electron: {

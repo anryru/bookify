@@ -201,6 +201,15 @@
     "gridDensityCompact": "Компактная — фиксированный размер, больше колонок",
     "bookLyrics": "Текст книги",
     "bookLyricsPath": "Путь к тексту книги",
+    "lyricsSyncer": "Синхронизация текста",
+    "lyricsSyncerUrl": "URL синкера",
+    "lyricsSyncerApiKey": "API-ключ",
+    "lyricsSyncerSaveKey": "Сохранить ключ",
+    "lyricsSyncerKeySaved": "API-ключ сохранён",
+    "lyricsSyncerAutoGenerate": "Генерировать автоматически",
+    "lyricsSyncerTest": "Проверить соединение",
+    "lyricsSyncerTestOk": "Соединение установлено",
+    "lyricsSyncerTestError": "Не удалось подключиться",
     "browse": "Обзор",
     "account": "Аккаунт",
     "disconnect": "Отключиться",
@@ -243,7 +252,20 @@
     "dropZone": "Перетащите файл текста сюда",
     "dropError": "Не удалось разобрать файл текста",
     "dropEmpty": "Текст в файле не найден",
-    "unsupportedFormat": "Неподдерживаемый формат файла"
+    "unsupportedFormat": "Неподдерживаемый формат файла",
+    "generate": "Сгенерировать текст",
+    "cancel": "Отмена",
+    "syncerError": "Не удалось запустить генерацию текста",
+    "syncerStatus": {
+      "queued": "В очереди",
+      "fetching": "Загрузка книги",
+      "parsing": "Разбор EPUB",
+      "transcribing": "Транскрибация аудио",
+      "aligning": "Выравнивание текста",
+      "done": "Текст готов",
+      "failed": "Ошибка генерации",
+      "cancelled": "Отменено"
+    }
   },
   "booksCount": "{{count}} книг"
 }

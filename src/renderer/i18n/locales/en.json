@@ -201,6 +201,15 @@
     "gridDensityCompact": "Compact — fixed card size, more columns",
     "bookLyrics": "Book lyrics",
     "bookLyricsPath": "Book lyrics path",
+    "lyricsSyncer": "Text sync",
+    "lyricsSyncerUrl": "Syncer URL",
+    "lyricsSyncerApiKey": "API key",
+    "lyricsSyncerSaveKey": "Save key",
+    "lyricsSyncerKeySaved": "API key saved",
+    "lyricsSyncerAutoGenerate": "Generate automatically",
+    "lyricsSyncerTest": "Test connection",
+    "lyricsSyncerTestOk": "Connection OK",
+    "lyricsSyncerTestError": "Connection failed",
     "browse": "Browse",
     "account": "Account",
     "disconnect": "Disconnect",
@@ -241,7 +250,20 @@
     "dropZone": "Drop lyrics file here",
     "dropError": "Could not parse lyrics file",
     "dropEmpty": "No lyrics found in file",
-    "unsupportedFormat": "Unsupported file format"
+    "unsupportedFormat": "Unsupported file format",
+    "generate": "Generate lyrics",
+    "cancel": "Cancel",
+    "syncerError": "Could not start lyrics generation",
+    "syncerStatus": {
+      "queued": "Queued",
+      "fetching": "Downloading book",
+      "parsing": "Parsing EPUB",
+      "transcribing": "Transcribing audio",
+      "aligning": "Aligning text",
+      "done": "Lyrics ready",
+      "failed": "Generation failed",
+      "cancelled": "Cancelled"
+    }
   },
   "booksCount": "{{count}} books"
 }

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import type { DesignId } from '../../theme/ThemeContext';
 import { DesignPreview } from '../DesignSettings/DesignPreview';
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { PlaybackRate } from '../../context/PlayerContext';
 import { PLAYBACK_RATES } from '../../context/PlayerContext';
 
@@ -14,6 +14,10 @@ export function SettingsPage() {
   const { serverConfig } = useAuth();
   const theme = useTheme();
   const isGrimoire = theme.fonts.family.includes('Crimson Text');
+  const [syncerApiKeyInput, setSyncerApiKeyInput] = useState('');
+  const [syncerKeySaved, setSyncerKeySaved] = useState(false);
+  const [syncerTesting, setSyncerTesting] = useState(false);
+  const [syncerTestResult, setSyncerTestResult] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -139,6 +143,16 @@ export function SettingsPage() {
     gap: 8,
   };
 
+  const INPUT_STYLE: CSSProperties = {
+    backgroundColor: theme.colors.bgInput,
+    color: theme.colors.textPrimary,
+    border: 'none',
+    borderRadius: theme.radius.md,
+    padding: '8px 12px',
+    fontSize: theme.fonts.sizeMd,
+    outline: 'none',
+  };
+
   const PATH_VALUE_STYLE: CSSProperties = {
     flex: 1,
     fontSize: theme.fonts.sizeSm,
@@ -149,6 +163,35 @@ export function SettingsPage() {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap' as const,
+  };
+
+  const handleSaveSyncerApiKey = async () => {
+    const apiKey = syncerApiKeyInput.trim();
+    if (!apiKey || !window.api.lyricsSyncer) return;
+    try {
+      await window.api.lyricsSyncer.setApiKey(apiKey);
+      setSyncerApiKeyInput('');
+      setSyncerKeySaved(true);
+      setSyncerTestResult(null);
+    } catch {
+      setSyncerKeySaved(false);
+    }
+  };
+
+  const handleTestSyncer = async () => {
+    if (!window.api.lyricsSyncer) return;
+    setSyncerTesting(true);
+    try {
+      const result = await window.api.lyricsSyncer.testConnection();
+      setSyncerTestResult(result);
+    } catch (error) {
+      setSyncerTestResult({
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setSyncerTesting(false);
+    }
   };
 
   return (
@@ -287,6 +330,84 @@ export function SettingsPage() {
                 updateSettings({ bookLyricsPath: result });
               }
             }}>{t('settings.browse')}</button>
+          </div>
+        </div>
+      </div>
+
+      {/* TEXT SYNC */}
+      <div style={SECTION_STYLE}>
+        <h3 style={SECTION_TITLE_STYLE}>{t('settings.lyricsSyncer')}</h3>
+        <div style={CARD_STYLE}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label htmlFor="lyrics-syncer-url" style={LABEL_STYLE}>
+              {t('settings.lyricsSyncerUrl')}
+            </label>
+            <input
+              id="lyrics-syncer-url"
+              type="url"
+              value={settings.lyricsSyncerUrl || ''}
+              onChange={(e) => updateSettings({ lyricsSyncerUrl: e.target.value })}
+              placeholder="http://127.0.0.1:8787"
+              style={INPUT_STYLE}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label htmlFor="lyrics-syncer-api-key" style={LABEL_STYLE}>
+              {t('settings.lyricsSyncerApiKey')}
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                id="lyrics-syncer-api-key"
+                type="password"
+                autoComplete="off"
+                value={syncerApiKeyInput}
+                onChange={(e) => setSyncerApiKeyInput(e.target.value)}
+                style={{ ...INPUT_STYLE, flex: 1, minWidth: 0 }}
+              />
+              <button
+                type="button"
+                style={BUTTON_STYLE}
+                onClick={() => { void handleSaveSyncerApiKey(); }}
+              >
+                {t('settings.lyricsSyncerSaveKey')}
+              </button>
+            </div>
+            {syncerKeySaved && (
+              <span style={SUB_LABEL_STYLE}>{t('settings.lyricsSyncerKeySaved')}</span>
+            )}
+          </div>
+          <div style={ROW_STYLE}>
+            <label htmlFor="lyrics-syncer-auto" style={LABEL_STYLE}>
+              {t('settings.lyricsSyncerAutoGenerate')}
+            </label>
+            <input
+              id="lyrics-syncer-auto"
+              type="checkbox"
+              checked={!!settings.lyricsSyncerAutoGenerate}
+              onChange={(e) => updateSettings({ lyricsSyncerAutoGenerate: e.target.checked })}
+            />
+          </div>
+          <div style={ROW_STYLE}>
+            <button
+              type="button"
+              style={BUTTON_STYLE}
+              onClick={() => { void handleTestSyncer(); }}
+              disabled={syncerTesting}
+            >
+              {t('settings.lyricsSyncerTest')}
+            </button>
+            {syncerTestResult && (
+              <span
+                style={{
+                  ...VALUE_STYLE,
+                  color: syncerTestResult.ok ? theme.colors.accent : theme.colors.danger,
+                }}
+              >
+                {syncerTestResult.ok
+                  ? t('settings.lyricsSyncerTestOk')
+                  : t('settings.lyricsSyncerTestError')}
+              </span>
+            )}
           </div>
         </div>
       </div>

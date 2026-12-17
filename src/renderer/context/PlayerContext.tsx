@@ -12,7 +12,7 @@ import { ProgressTracker } from '../services/progressTracker';
 import { useAuth } from './AuthContext';
 import { ABSClient } from '../services/absClient';
 import type { LibraryItem, Chapter, AudioTrack, PlaybackSession, MediaProgress } from '../types/abs';
-import { loadLyrics, saveLyrics, type LyricsData } from '../services/lyricsLoader';
+import { loadBookLyrics, saveLyrics, type LyricsContent, type LyricsData } from '../services/lyricsLoader';
 import { clearPendingProgress, loadPendingProgress, savePendingProgress } from '../services/pendingProgress';
 import { notifyLibraryProgress } from '../services/libraryProgressBridge';
 import { registerSessionFlushHandler } from '../services/sessionFlush';
@@ -66,7 +66,7 @@ interface PlayerState {
   sessionId: string | null;
   queueActive: boolean;
   queueBookIds: string[];
-  lyrics: LyricsData | null;
+  lyrics: LyricsContent | null;
   sleepTimer: SleepTimer;
 }
 
@@ -84,7 +84,7 @@ interface PlayerContextType extends PlayerState {
   setVolume: (volume: number) => void;
   toggleProgressMode: () => void;
   bookmark: (onCreated?: () => void) => Promise<void>;
-  loadLyrics: (bookId: string) => Promise<void>;
+  loadLyrics: (bookId: string, options?: { force?: boolean }) => Promise<void>;
   setCustomLyrics: (data: LyricsData | null, bookId?: string) => void;
   setViewedBook: (book: LibraryItem | null) => void;
   setSleepTimer: (timer: number | 'chapter' | null) => void;
@@ -113,7 +113,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [queueActive, setQueueActive] = useState(false);
   const [queueBookIds, setQueueBookIds] = useState<string[]>([]);
-  const [lyrics, setLyrics] = useState<LyricsData | null>(null);
+  const [lyrics, setLyrics] = useState<LyricsContent | null>(null);
   const [sleepTimer, setSleepTimerState] = useState<SleepTimer>(null);
   const customLyricsRef = useRef<string | null>(null); // bookId that has custom lyrics
   const lyricsBookIdRef = useRef<string | 'dropped' | null>(null); // which book the current lyrics belong to, 'dropped' = drag-drop without book
@@ -550,17 +550,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [client]);
 
-  const loadLyricsCallback = useCallback(async (bookId: string) => {
-    if (customLyricsRef.current === bookId) {
-      return;
-    }
-    if (hasDroppedLyricsRef.current && lyricsBookIdRef.current === 'dropped') {
-      lyricsBookIdRef.current = bookId;
-      if (settings.bookLyricsPath && droppedLyricsDataRef.current) {
-        saveLyrics(settings.bookLyricsPath, `${bookId}.json`, droppedLyricsDataRef.current);
-        droppedLyricsDataRef.current = null;
+  const loadLyricsCallback = useCallback(async (bookId: string, options?: { force?: boolean }) => {
+    if (!options?.force) {
+      if (customLyricsRef.current === bookId) {
+        return;
       }
-      return;
+      if (hasDroppedLyricsRef.current && lyricsBookIdRef.current === 'dropped') {
+        lyricsBookIdRef.current = bookId;
+        if (settings.bookLyricsPath && droppedLyricsDataRef.current) {
+          saveLyrics(settings.bookLyricsPath, `${bookId}.json`, droppedLyricsDataRef.current);
+          droppedLyricsDataRef.current = null;
+        }
+        return;
+      }
     }
     hasDroppedLyricsRef.current = false;
     customLyricsRef.current = null;
@@ -569,8 +571,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setLyrics(null);
       return;
     }
-    const lyricsPath = `${settings.bookLyricsPath}/${bookId}.json`;
-    const data = await loadLyrics(lyricsPath);
+    const data = await loadBookLyrics(settings.bookLyricsPath, bookId);
     setLyrics(data);
     if (data) {
       lyricsBookIdRef.current = bookId;

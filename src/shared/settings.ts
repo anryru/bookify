@@ -7,6 +7,8 @@ export interface AppSettings {
   language: 'en' | 'ru';
   gridDensity: 'compact' | 'comfortable';
   bookLyricsPath: string;
+  lyricsSyncerUrl: string;
+  lyricsSyncerAutoGenerate: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -18,4 +20,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'en',
   gridDensity: 'comfortable',
   bookLyricsPath: '',
+  lyricsSyncerUrl: '',
+  lyricsSyncerAutoGenerate: false,
 };

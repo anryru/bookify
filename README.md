@@ -74,9 +74,12 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 
 - Lyrics in the collapsible right sidebar.
 - Supports LRC, JSON, and TXT files, including drag-and-drop.
-- Highlights the current line by timestamp, auto-scrolls, and seeks on click.
+- Optional word-level text sync for EPUB and audiobook pairs through the companion Docker lyrics syncer.
+- Highlights the current line or word by timestamp, auto-scrolls, and seeks on click.
 - Save lyrics as JSON to a configured folder.
-- Automatic EPUB text extraction and audio synchronization are not implemented yet.
+- Configure the syncer URL, API key, and lyrics folder under Settings → Text sync.
+
+![Lyrics tab with the current word highlighted in Кровь и железо](docs/screenshots/lyrics.png)
 
 ### Interface
 
@@ -228,7 +231,6 @@ bookify/
 
 ## Known limitations
 
-- Automatic extraction of EPUB text and audio-targeted lyric synchronization are not implemented.
 - Release builds are currently unsigned; Windows SmartScreen and macOS Gatekeeper may show warnings on first launch.
 
 ## License

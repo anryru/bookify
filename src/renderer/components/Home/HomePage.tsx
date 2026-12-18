@@ -9,9 +9,9 @@ interface HomePageProps {
 
 export function HomePage({ onBookClick }: HomePageProps) {
   const { t } = useTranslation();
-  const { inProgress, recentlyAdded, loading, hasMoreBooks, loadingMore, loadMoreBooks } = useLibrary();
+  const { inProgress, recentlyAdded, loadingBooks, hasMoreBooks, loadingMore, loadMoreBooks } = useLibrary();
 
-  if (loading) {
+  if (loadingBooks) {
     return <p>{t('home.loading')}</p>;
   }
 

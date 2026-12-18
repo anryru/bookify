@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../src/renderer/context/PlayerContext', () => ({
   usePlayer: () => state.player,
+  usePlayerPlayback: () => state.player,
 }));
 
 vi.mock('../../src/renderer/context/AuthContext', () => ({

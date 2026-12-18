@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { useAuth } from './AuthContext';
 import { registerLibraryProgressListener } from '../services/libraryProgressBridge';
+import { bookmarkMapsEqual, groupBookmarksByItem } from '../utils/bookmarks';
+import type { ABSClient } from '../services/absClient';
 import type {
   Library,
   LibraryItem,
@@ -34,11 +36,14 @@ interface LibraryContextType {
   recentlyAdded: LibraryItem[];
   bookmarks: Record<string, AudioBookmark[]>;
   loading: boolean;
+  loadingBooks: boolean;
+  loadingMetadata: boolean;
   loadingMore: boolean;
   hasMoreBooks: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  refreshBookmarks: () => Promise<void>;
+  refreshBookmarks: (signal?: AbortSignal) => Promise<void>;
+  applyBookmarks: (bookmarks: AudioBookmark[]) => void;
   loadMoreBooks: () => Promise<void>;
 }
 
@@ -65,6 +70,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [recentlyAdded, setRecentlyAdded] = useState<LibraryItem[]>([]);
   const [bookmarks, setBookmarks] = useState<Record<string, AudioBookmark[]>>({});
   const [loading, setLoading] = useState(false);
+  const [loadingBooks, setLoadingBooks] = useState(false);
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMoreBooks, setHasMoreBooks] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +85,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const bookOffsetsRef = useRef<Map<string, number>>(new Map());
   const libraryTotalsRef = useRef<Map<string, number>>(new Map());
   const loadingMoreRef = useRef(false);
-  const loadingInitialRef = useRef(false);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadGenerationRef = useRef(0);
 
   const buildRecentlyAdded = useCallback((allBooks: LibraryItem[]) => {
     const sorted = [...allBooks].sort((a, b) => {
@@ -88,6 +96,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       return b.media.duration - a.media.duration;
     });
     setRecentlyAdded(sorted);
+  }, []);
+
+  const applyBookmarks = useCallback((bookmarks: AudioBookmark[]) => {
+    const next = groupBookmarksByItem(bookmarks);
+    setBookmarks((prev) => (bookmarkMapsEqual(prev, next) ? prev : next));
   }, []);
 
   const applyBookProgress = useCallback((bookId: string, progress: MediaProgress) => {
@@ -122,13 +135,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Prevent concurrent calls (React StrictMode, rapid auth changes, etc.)
-    if (loadingInitialRef.current) {
-      return;
-    }
-    loadingInitialRef.current = true;
+    // Replace an older in-flight load instead of blocking the new session.
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const generation = ++loadGenerationRef.current;
+    const { signal } = controller;
+    const isCurrent = () => generation === loadGenerationRef.current && !signal.aborted;
 
     setLoading(true);
+    setLoadingBooks(true);
+    setLoadingMetadata(true);
     setError(null);
     setBooks([]);
     setHasMoreBooks(true);
@@ -140,9 +157,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     try {
       // Fetch libraries and in-progress items in parallel — each can fail independently
       const [libsResult, progressResult] = await Promise.allSettled([
-        client.getLibraries(),
-        client.getInProgressItems(),
+        client.getLibraries(signal),
+        client.getInProgressItems(25, signal),
       ]);
+      if (!isCurrent()) return;
 
       const libs = libsResult.status === 'fulfilled' ? libsResult.value : [];
       const progressItems = progressResult.status === 'fulfilled' ? progressResult.value : [];
@@ -167,11 +185,20 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // Start the metadata requests at the same time as the first book batch.
+      const metadataPromise = Promise.allSettled([
+        Promise.allSettled(bookLibraries.map((lib) => client.getSeries(lib.id, signal))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getCollections(lib.id, signal))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getAuthors(lib.id, signal))),
+        Promise.allSettled(bookLibraries.map((lib) => client.getNarrators(lib.id, signal))),
+      ]);
+
       const firstBatchResults = await Promise.allSettled(
         bookLibraries.map((lib) =>
-          client.getLibraryItems(lib.id, { limit: INITIAL_LIMIT, offset: 0 })
+          client.getLibraryItems(lib.id, { limit: INITIAL_LIMIT, offset: 0 }, signal)
         )
       );
+      if (!isCurrent()) return;
 
       const firstBatch: LibraryItem[] = [];
       for (let i = 0; i < bookLibraries.length; i++) {
@@ -198,14 +225,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
             (libraryTotalsRef.current.get(lib.id) ?? 0)
         )
       );
+      setLoadingBooks(false);
 
-      // Fetch series, collections, authors, narrators in parallel — each can fail independently
-      const [seriesSettled, collectionsSettled, authorsSettled, narratorsSettled] = await Promise.allSettled([
-        Promise.allSettled(bookLibraries.map((lib) => client.getSeries(lib.id))),
-        Promise.allSettled(bookLibraries.map((lib) => client.getCollections(lib.id))),
-        Promise.allSettled(bookLibraries.map((lib) => client.getAuthors(lib.id))),
-        Promise.allSettled(bookLibraries.map((lib) => client.getNarrators(lib.id))),
-      ]);
+      const [seriesSettled, collectionsSettled, authorsSettled, narratorsSettled] = await metadataPromise;
+      if (!isCurrent()) return;
 
       const collectSettled = <T,>(
         settled: PromiseSettledResult<PromiseSettledResult<T[]>[]>
@@ -233,6 +256,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setCollections(collectionsData.items);
       setAuthors(authorsData.items);
       setNarrators(narratorsData.items);
+      setLoadingMetadata(false);
 
       if (seriesData.failed || collectionsData.failed || authorsData.failed || narratorsData.failed) {
         loadError = loadError ?? 'Some library data could not be loaded';
@@ -241,34 +265,34 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       // Build bookmarks map
       const currentUser = userRef.current;
       if (currentUser?.bookmarks) {
-        const bmMap: Record<string, AudioBookmark[]> = {};
-        for (const bm of currentUser.bookmarks) {
-          if (!bmMap[bm.libraryItemId]) {
-            bmMap[bm.libraryItemId] = [];
-          }
-          bmMap[bm.libraryItemId].push(bm);
-        }
-        setBookmarks(bmMap);
+        applyBookmarks(currentUser.bookmarks);
       }
 
       if (loadError) {
         setError(loadError);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load library data';
-      console.error('[LibraryContext] loadInitial error:', err);
-      setError(message);
+      if (isCurrent()) {
+        const message = err instanceof Error ? err.message : 'Failed to load library data';
+        console.error('[LibraryContext] loadInitial error:', err);
+        setError(message);
+      }
     } finally {
-      loadingInitialRef.current = false;
-      setLoading(false);
+      if (generation === loadGenerationRef.current) {
+        loadAbortRef.current = null;
+        setLoadingBooks(false);
+        setLoadingMetadata(false);
+        setLoading(false);
+      }
     }
-  }, [client, buildRecentlyAdded]);
+  }, [client, buildRecentlyAdded, applyBookmarks]);
 
   const loadMoreBooks = useCallback(async () => {
     if (!client || loadingMoreRef.current || !hasMoreBooks) return;
 
     loadingMoreRef.current = true;
     setLoadingMore(true);
+    const generation = loadGenerationRef.current;
 
     try {
       const bookLibraries = libraries.filter((lib) => lib.mediaType === 'book');
@@ -284,6 +308,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           return client.getLibraryItems(lib.id, { limit: BATCH_SIZE, offset });
         })
       );
+      if (generation !== loadGenerationRef.current) return;
 
       const newBooks: LibraryItem[] = [];
       let failed = false;
@@ -346,22 +371,20 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     await loadInitial();
   }, [loadInitial]);
 
-  const refreshBookmarks = useCallback(async () => {
+  const refreshBookmarks = useCallback(async (signal?: AbortSignal) => {
     if (!client) return;
     try {
-      const me = await client.getMe();
-      const bmMap: Record<string, AudioBookmark[]> = {};
-      for (const bm of me.bookmarks) {
-        if (!bmMap[bm.libraryItemId]) {
-          bmMap[bm.libraryItemId] = [];
-        }
-        bmMap[bm.libraryItemId].push(bm);
-      }
-      setBookmarks(bmMap);
+      const getBookmarks = (client as ABSClient & {
+        getBookmarks?: (signal?: AbortSignal) => Promise<AudioBookmark[]>;
+      }).getBookmarks;
+      const bookmarks = typeof getBookmarks === 'function'
+        ? await getBookmarks.call(client, signal)
+        : (await client.getMe(signal)).bookmarks;
+      applyBookmarks(bookmarks);
     } catch {
-      // Silently ignore
+      // Silently ignore; the next sync/poll will retry.
     }
-  }, [client]);
+  }, [client, applyBookmarks]);
 
   const loadInitialRef = useRef(loadInitial);
   useEffect(() => { loadInitialRef.current = loadInitial; }, [loadInitial]);
@@ -370,6 +393,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     if (isAuthenticated) {
       loadInitialRef.current();
     } else {
+      loadAbortRef.current?.abort();
+      loadAbortRef.current = null;
+      loadGenerationRef.current += 1;
       setLibraries([]);
       setBooks([]);
       setSeries([]);
@@ -381,8 +407,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setBookmarks({});
       setError(null);
       setHasMoreBooks(true);
+      setLoading(false);
+      setLoadingBooks(false);
+      setLoadingMetadata(false);
     }
-  }, [isAuthenticated]);
+
+    return () => {
+      loadAbortRef.current?.abort();
+      loadAbortRef.current = null;
+      loadGenerationRef.current += 1;
+    };
+  }, [isAuthenticated, client]);
 
   const value: LibraryContextType = {
     libraries,
@@ -395,11 +430,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     recentlyAdded,
     bookmarks,
     loading,
+    loadingBooks,
+    loadingMetadata,
     loadingMore,
     hasMoreBooks,
     error,
     refresh,
     refreshBookmarks,
+    applyBookmarks,
     loadMoreBooks,
   };
 

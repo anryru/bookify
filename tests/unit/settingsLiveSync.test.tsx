@@ -89,6 +89,28 @@ async function flushPromises() {
 }
 
 describe('live synchronization between settings and player', () => {
+  it('persists each settings update exactly once under StrictMode', async () => {
+    render(
+      <React.StrictMode>
+        <SettingsProvider>
+          <PlayerProvider>
+            <Harness />
+          </PlayerProvider>
+        </SettingsProvider>
+      </React.StrictMode>
+    );
+    await flushPromises();
+
+    const persist = (window as any).api.settings.set as ReturnType<typeof vi.fn>;
+    persist.mockClear();
+
+    await act(async () => {
+      settings.updateSettings({ volume: 0.35 });
+    });
+
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist).toHaveBeenCalledWith({ volume: 0.35 });
+  });
   beforeEach(() => {
     state.engines.length = 0;
     state.client = {};

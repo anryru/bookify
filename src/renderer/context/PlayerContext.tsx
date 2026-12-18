@@ -5,6 +5,7 @@ import {
   useRef,
   useCallback,
   useEffect,
+  useMemo,
   type ReactNode,
 } from 'react';
 import { AudioEngine } from '../services/audioEngine';
@@ -90,12 +91,31 @@ interface PlayerContextType extends PlayerState {
   setSleepTimer: (timer: number | 'chapter' | null) => void;
 }
 
+/**
+ * Low-frequency playback state and actions. This context deliberately excludes
+ * `currentTime` so components such as book cards are not re-rendered on every
+ * audio timeupdate.
+ */
+export type PlayerPlaybackContextType = Omit<
+  PlayerContextType,
+  'currentTime' | 'currentChapter' | 'nextChapter' | 'prevChapter' | 'setSleepTimer'
+>;
+
 const PlayerContext = createContext<PlayerContextType | null>(null);
+const PlayerPlaybackContext = createContext<PlayerPlaybackContextType | null>(null);
 
 export function usePlayer(): PlayerContextType {
   const ctx = useContext(PlayerContext);
   if (!ctx) {
     throw new Error('usePlayer must be used within PlayerProvider');
+  }
+  return ctx;
+}
+
+export function usePlayerPlayback(): PlayerPlaybackContextType {
+  const ctx = useContext(PlayerPlaybackContext);
+  if (!ctx) {
+    throw new Error('usePlayerPlayback must be used within PlayerProvider');
   }
   return ctx;
 }
@@ -157,6 +177,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     currentTime: number;
     lastUpdate: number;
   } | null>(null);
+  // Kept up to date so the long-lived audio event handlers do not capture
+  // stale playback callbacks (the engine effect must not tear down the engine
+  // whenever a callback identity changes).
+  const playQueueNextRef = useRef<() => Promise<void>>(async () => {});
+  const clearQueueRef = useRef<() => void>(() => {});
 
   const getEngine = useCallback((): AudioEngine => {
     if (!engineRef.current) {
@@ -389,10 +414,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // Single track or HLS — playback complete
         // Check if there's a next book in the queue
         if (queueRef.current.length > 0 && queueIndexRef.current < queueRef.current.length - 1) {
-          playQueueNext();
+          void playQueueNextRef.current();
           return;
         }
-        clearQueue();
+        clearQueueRef.current();
         setIsPlaying(false);
         isPlayingRef.current = false;
         finishCurrentBook();
@@ -408,10 +433,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (nextIdx >= tracks.length) {
         // Last track finished — check queue for next book
         if (queueRef.current.length > 0 && queueIndexRef.current < queueRef.current.length - 1) {
-          playQueueNext();
+          void playQueueNextRef.current();
           return;
         }
-        clearQueue();
+        clearQueueRef.current();
         setIsPlaying(false);
         isPlayingRef.current = false;
         finishCurrentBook();
@@ -729,6 +754,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const totalDuration = playResponse.duration || fullBook.media.duration || 0;
       setDuration(totalDuration);
 
+      const handleStartFailure = async (error: unknown): Promise<never> => {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        trackerRef.current = null;
+        sessionRef.current = null;
+        setSessionId(null);
+        try {
+          await c.closeSession(playResponse.id, {
+            currentTime: timeToResume && timeToResume > 0 ? timeToResume : 0,
+            timeListened: 0,
+          });
+        } catch {
+          // The session may already be gone on the server.
+        }
+        throw error;
+      };
+
       if (streamUrl) {
         // HLS streaming — whole book in one stream
         loadedTrackIndexRef.current = 0;
@@ -764,7 +806,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // Play and done
         engine.setPlaybackRate(playbackRate);
         engine.setVolume(volume);
-        await engine.play();
+        try {
+          await engine.play();
+        } catch (error) {
+          return handleStartFailure(error);
+        }
         setIsPlaying(true);
         isPlayingRef.current = true;
         currentBookRef.current = fullBook;
@@ -788,7 +834,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       engine.setVolume(volume);
 
       // Start playback
-      await engine.play();
+      try {
+        await engine.play();
+      } catch (error) {
+        return handleStartFailure(error);
+      }
       setIsPlaying(true);
       isPlayingRef.current = true;
       currentBookRef.current = fullBook;
@@ -856,6 +906,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     },
     [playBook, updateQueueState, clearQueue]
   );
+
+  useEffect(() => {
+    playQueueNextRef.current = playQueueNext;
+  }, [playQueueNext]);
+
+  useEffect(() => {
+    clearQueueRef.current = clearQueue;
+  }, [clearQueue]);
 
   const pause = useCallback(() => {
     getEngine().pause();
@@ -1162,13 +1220,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     onCreated?.();
   }, [currentBook, findChapter, getBookTime, getEngine]);
 
-  const value: PlayerContextType = {
+  const setCustomLyrics = useCallback((data: LyricsData | null, bookId?: string) => {
+    const id = bookId ?? currentBookRef.current?.id;
+    setLyrics(data);
+    lyricsBookIdRef.current = data ? (id ?? 'dropped') : null;
+    if (data) {
+      hasDroppedLyricsRef.current = true;
+      if (id) {
+        customLyricsRef.current = id;
+      } else {
+        droppedLyricsDataRef.current = data;
+      }
+    }
+  }, []);
+
+  const playbackValue = useMemo<PlayerPlaybackContextType>(() => ({
     currentBook,
     viewedBook,
     isPlaying,
-    currentTime,
     duration,
-    currentChapter,
     playbackRate,
     volume,
     progressMode,
@@ -1183,8 +1253,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     pause,
     seek,
     seekToChapter,
-    nextChapter,
-    prevChapter,
     cyclePlaybackRate,
     setPlaybackRate: setPlaybackRateDirect,
     setVolume,
@@ -1192,21 +1260,48 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     bookmark,
     loadLyrics: loadLyricsCallback,
     setViewedBook,
-    setSleepTimer,
-    setCustomLyrics: (data: LyricsData | null, bookId?: string) => {
-      const id = bookId ?? currentBookRef.current?.id;
-      setLyrics(data);
-      lyricsBookIdRef.current = data ? (id ?? 'dropped') : null;
-      if (data) {
-        hasDroppedLyricsRef.current = true;
-        if (id) {
-          customLyricsRef.current = id;
-        } else {
-          droppedLyricsDataRef.current = data;
-        }
-      }
-    },
-  };
+    setCustomLyrics,
+  }), [
+    currentBook,
+    viewedBook,
+    isPlaying,
+    duration,
+    playbackRate,
+    volume,
+    progressMode,
+    sessionId,
+    queueActive,
+    queueBookIds,
+    lyrics,
+    sleepTimer,
+    playBook,
+    playQueue,
+    togglePlay,
+    pause,
+    seek,
+    seekToChapter,
+    cyclePlaybackRate,
+    setPlaybackRateDirect,
+    setVolume,
+    toggleProgressMode,
+    bookmark,
+    loadLyricsCallback,
+    setViewedBook,
+    setCustomLyrics,
+  ]);
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  const value = useMemo<PlayerContextType>(() => ({
+    ...playbackValue,
+    currentTime,
+    currentChapter,
+    nextChapter,
+    prevChapter,
+    setSleepTimer,
+  }), [playbackValue, currentTime, currentChapter, nextChapter, prevChapter, setSleepTimer]);
+
+  return (
+    <PlayerPlaybackContext.Provider value={playbackValue}>
+      <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>
+    </PlayerPlaybackContext.Provider>
+  );
 }

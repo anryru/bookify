@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePlayer } from '../../context/PlayerContext';
+import { usePlayerPlayback } from '../../context/PlayerContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
@@ -17,7 +17,7 @@ interface NarratorDetailProps {
 
 export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetailProps) {
   const { t } = useTranslation();
-  const { playQueue, pause, currentBook, isPlaying } = usePlayer();
+  const { playQueue, pause, currentBook, isPlaying } = usePlayerPlayback();
   const { books, libraries } = useLibrary();
   const { client, user } = useAuth();
   const theme = useTheme();

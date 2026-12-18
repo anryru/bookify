@@ -6,6 +6,7 @@ import type { Mock } from 'vitest';
 
 const state = vi.hoisted(() => ({
   client: null as any,
+  isAuthenticated: true,
   user: {
     id: 'user-1',
     username: 'user',
@@ -20,7 +21,7 @@ vi.mock('../../src/renderer/context/AuthContext', () => ({
   useAuth: () => ({
     client: state.client,
     user: state.user,
-    isAuthenticated: true,
+    isAuthenticated: state.isAuthenticated,
     isLoading: false,
   }),
 }));
@@ -99,7 +100,7 @@ function Harness() {
 }
 
 function renderLibrary() {
-  render(
+  return render(
     <LibraryProvider>
       <Harness />
     </LibraryProvider>
@@ -113,6 +114,7 @@ function getLibrary(): LibraryApi {
 describe('LibraryContext loading and pagination', () => {
   beforeEach(() => {
     state.client = makeClient();
+    state.isAuthenticated = true;
     state.user = {
       id: 'user-1',
       username: 'user',
@@ -181,6 +183,72 @@ describe('LibraryContext loading and pagination', () => {
     });
     expect(getLibrary().error).toBeNull();
     expect(client.getLibraries).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts metadata loading in parallel with the first book batch', async () => {
+    let resolveBooks!: (value: { items: LibraryItem[]; total: number }) => void;
+    const booksPromise = new Promise<{ items: LibraryItem[]; total: number }>((resolve) => {
+      resolveBooks = resolve;
+    });
+    const client = makeClient({
+      getLibraryItems: vi.fn((libraryId: string) => (
+        libraryId === 'lib-1'
+          ? booksPromise
+          : Promise.resolve({ items: [], total: 0 })
+      )),
+    });
+    state.client = client;
+
+    renderLibrary();
+
+    await waitFor(() => {
+      expect(client.getSeries).toHaveBeenCalled();
+    });
+    expect(client.getLibraryItems).toHaveBeenCalledWith(
+      'lib-1',
+      { limit: 50, offset: 0 },
+      expect.anything()
+    );
+
+    resolveBooks({ items: [makeBook('book-1')], total: 1 });
+    await waitFor(() => {
+      expect(getLibrary().loading).toBe(false);
+    });
+    expect(getLibrary().books).toHaveLength(1);
+  });
+
+  it('ignores a response from a load started before logout', async () => {
+    let resolveLibraries!: (value: Library[]) => void;
+    const librariesPromise = new Promise<Library[]>((resolve) => {
+      resolveLibraries = resolve;
+    });
+    const client = makeClient({
+      getLibraries: vi.fn(() => librariesPromise),
+    });
+    state.client = client;
+    const { rerender } = renderLibrary();
+
+    await waitFor(() => {
+      expect(client.getLibraries).toHaveBeenCalled();
+    });
+
+    state.isAuthenticated = false;
+    rerender(
+      <LibraryProvider>
+        <Harness />
+      </LibraryProvider>
+    );
+    resolveLibraries(libraries);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(getLibrary().loading).toBe(false);
+    });
+    expect(getLibrary().libraries).toHaveLength(0);
+    expect(getLibrary().books).toHaveLength(0);
   });
 
   it('keeps loaded books and exposes an error when a secondary request fails', async () => {

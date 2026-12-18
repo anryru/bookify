@@ -133,7 +133,8 @@ describe.skipIf(!enabled)('player lifecycle against the real server', () => {
     const realFetch = globalThis.fetch.bind(globalThis);
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       if (init && 'signal' in init) {
-        const { signal: _signal, ...rest } = init;
+        const rest = { ...init };
+        delete rest.signal;
         return realFetch(input, rest);
       }
       return realFetch(input, init);

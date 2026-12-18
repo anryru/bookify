@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePlayer } from '../../context/PlayerContext';
+import { usePlayerPlayback } from '../../context/PlayerContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { SeriesCover } from './SeriesCover';
@@ -16,7 +16,7 @@ interface SeriesDetailProps {
 
 export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps) {
   const { t } = useTranslation();
-  const { playBook, playQueue, pause, currentBook, isPlaying } = usePlayer();
+  const { playBook, playQueue, pause, currentBook, isPlaying } = usePlayerPlayback();
   const { user } = useAuth();
   const theme = useTheme();
 

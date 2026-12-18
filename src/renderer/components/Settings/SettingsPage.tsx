@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
-import type { DesignId } from '../../theme/ThemeContext';
+
 import { DesignPreview } from '../DesignSettings/DesignPreview';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { PlaybackRate } from '../../context/PlayerContext';
@@ -14,7 +14,6 @@ export function SettingsPage() {
   const { settings, isLoading, updateSettings, disconnect } = useSettings();
   const { serverConfig } = useAuth();
   const theme = useTheme();
-  const isGrimoire = theme.fonts.family.includes('Crimson Text');
   const [syncerApiKeyInput, setSyncerApiKeyInput] = useState('');
   const [syncerKeySaved, setSyncerKeySaved] = useState(false);
   const [syncerTesting, setSyncerTesting] = useState(false);

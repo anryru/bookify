@@ -1,11 +1,31 @@
 import Store from 'electron-store';
-import { DEFAULT_SETTINGS, type AppSettings } from '../shared/settings';
+import { safeStorage } from 'electron';
+import { DEFAULT_SETTINGS, isValidSettingsPatch, type AppSettings } from '../shared/settings';
 import type { LyricsSyncerPersistedJob } from '../shared/lyricsSyncer';
 import { parseStoredJson } from './configJson';
 
 interface LyricsSyncerStoreShape {
   apiKey: string;
+  apiKeyEncrypted: string;
   jobs: LyricsSyncerPersistedJob[];
+}
+
+function encryptSecret(value: string): string | null {
+  try {
+    if (!value || !safeStorage.isEncryptionAvailable()) return null;
+    return safeStorage.encryptString(value).toString('base64');
+  } catch {
+    return null;
+  }
+}
+
+function decryptSecret(value: string): string | null {
+  try {
+    if (!value || !safeStorage.isEncryptionAvailable()) return null;
+    return safeStorage.decryptString(Buffer.from(value, 'base64'));
+  } catch {
+    return null;
+  }
 }
 
 let settingsStore: Store<AppSettings> | null = null;
@@ -29,7 +49,7 @@ function getLyricsSyncerStore(): Store<LyricsSyncerStoreShape> {
   if (!lyricsSyncerStore) {
     lyricsSyncerStore = new Store<LyricsSyncerStoreShape>({
       name: 'lyrics-syncer',
-      defaults: { apiKey: '', jobs: [] },
+      defaults: { apiKey: '', apiKeyEncrypted: '', jobs: [] },
       deserialize: (value) => parseStoredJson<LyricsSyncerStoreShape>(value),
     });
   }
@@ -37,11 +57,41 @@ function getLyricsSyncerStore(): Store<LyricsSyncerStoreShape> {
 }
 
 export function getLyricsSyncerApiKey(): string {
-  return getLyricsSyncerStore().get('apiKey') || '';
+  const store = getLyricsSyncerStore();
+  const encrypted = store.get('apiKeyEncrypted') || '';
+  if (encrypted) {
+    return decryptSecret(encrypted) || '';
+  }
+
+  // Migrate a legacy plaintext key to safeStorage when possible.
+  const legacy = store.get('apiKey') || '';
+  if (legacy) {
+    const nextEncrypted = encryptSecret(legacy);
+    if (nextEncrypted) {
+      store.set('apiKeyEncrypted', nextEncrypted);
+      store.set('apiKey', '');
+    }
+  }
+  return legacy;
 }
 
 export function setLyricsSyncerApiKey(apiKey: string): void {
-  getLyricsSyncerStore().set('apiKey', apiKey.trim());
+  const store = getLyricsSyncerStore();
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    store.set('apiKey', '');
+    store.set('apiKeyEncrypted', '');
+    return;
+  }
+
+  const encrypted = encryptSecret(trimmed);
+  if (encrypted) {
+    store.set('apiKeyEncrypted', encrypted);
+    store.set('apiKey', '');
+  } else {
+    store.set('apiKey', trimmed);
+    store.set('apiKeyEncrypted', '');
+  }
 }
 
 export function getPersistedLyricsSyncerJobs(): LyricsSyncerPersistedJob[] {
@@ -57,9 +107,12 @@ export function getSettings(): AppSettings {
 }
 
 export function setSettings(partial: Partial<AppSettings>): void {
+  if (!isValidSettingsPatch(partial)) {
+    throw new Error('Invalid settings');
+  }
   const store = getSettingsStore();
   for (const [key, value] of Object.entries(partial)) {
-    store.set(key as keyof AppSettings, value as any);
+    store.set(key as keyof AppSettings, value);
   }
 }
 

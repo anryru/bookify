@@ -6,13 +6,22 @@ import type {
   LyricsSyncerStartOptions,
   LyricsSyncerUpdate,
 } from '../shared/lyricsSyncer';
-import type { LyricsSyncerClient } from './lyricsSyncerClient';
+import { LyricsSyncerRequestError, type LyricsSyncerClient } from './lyricsSyncerClient';
 
 interface ActiveJob extends LyricsSyncerPersistedJob {
   status: LyricsSyncerJobStatus;
   progress: number | null;
   error: LyricsSyncerJobError | null;
   timer: ReturnType<typeof setTimeout> | null;
+  retryCount: number;
+}
+
+function isTransientRequestError(error: unknown): boolean {
+  if (!(error instanceof LyricsSyncerRequestError)) return false;
+  return error.status === 0
+    || error.status === 408
+    || error.status === 429
+    || error.status >= 500;
 }
 
 export interface LyricsSyncerServiceDeps {
@@ -61,6 +70,7 @@ export class LyricsSyncerService {
       progress: null,
       error: null,
       timer: null,
+      retryCount: 0,
     };
 
     this.active.set(entry.libraryItemId, entry);
@@ -94,6 +104,7 @@ export class LyricsSyncerService {
         progress: null,
         error: null,
         timer: null,
+        retryCount: 0,
       };
       this.active.set(entry.libraryItemId, entry);
       this.schedule(entry);
@@ -168,14 +179,14 @@ export class LyricsSyncerService {
     }
   }
 
-  private schedule(entry: ActiveJob): void {
+  private schedule(entry: ActiveJob, delayMs = this.pollIntervalMs): void {
     if (this.disposed || entry.timer) return;
     if (this.active.get(entry.libraryItemId) !== entry) return;
 
     entry.timer = setTimeout(() => {
       entry.timer = null;
       void this.poll(entry);
-    }, this.pollIntervalMs);
+    }, delayMs);
   }
 
   private isCurrent(entry: ActiveJob): boolean {
@@ -198,6 +209,7 @@ export class LyricsSyncerService {
       const job = await client.getJob(entry.jobId);
       if (!this.isCurrent(entry)) return;
 
+      entry.retryCount = 0;
       entry.status = job.status;
       entry.progress = job.progress ?? null;
       entry.error = job.error ?? null;
@@ -216,12 +228,22 @@ export class LyricsSyncerService {
 
       this.schedule(entry);
     } catch (error) {
-      if (this.isCurrent(entry)) {
-        this.fail(entry, {
-          code: 'SYNCER_UNAVAILABLE',
-          message: error instanceof Error ? error.message : String(error),
-        });
+      if (!this.isCurrent(entry)) return;
+
+      if (isTransientRequestError(error)) {
+        entry.retryCount += 1;
+        const backoffMs = Math.min(
+          this.pollIntervalMs * (2 ** Math.min(entry.retryCount, 5)),
+          30000
+        );
+        this.schedule(entry, backoffMs);
+        return;
       }
+
+      this.fail(entry, {
+        code: 'SYNCER_UNAVAILABLE',
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

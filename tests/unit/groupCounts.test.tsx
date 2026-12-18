@@ -22,6 +22,7 @@ vi.mock('../../src/renderer/context/LibraryContext', () => ({
 
 vi.mock('../../src/renderer/context/PlayerContext', () => ({
   usePlayer: () => state.player,
+  usePlayerPlayback: () => state.player,
 }));
 
 vi.mock('../../src/renderer/context/SettingsContext', () => ({

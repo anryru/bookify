@@ -4,10 +4,11 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type ReactNode,
 } from 'react';
 import { useAuth } from './AuthContext';
-import type { ListeningStats, ListeningSession } from '../services/absClient';
+import type { ListeningStats } from '../services/absClient';
 
 interface StatsContextType {
   stats: ListeningStats | null;
@@ -31,19 +32,30 @@ export function StatsProvider({ children }: { children: ReactNode }) {
   const [stats, setStats] = useState<ListeningStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!client) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
-      const data = await client.getListeningStats();
+      const data = await client.getListeningStats(controller.signal);
+      if (requestId !== requestIdRef.current || controller.signal.aborted) return;
       setStats(data);
     } catch (err) {
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return;
       setStats(null);
       setError(err instanceof Error ? err.message : 'Failed to load statistics');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        abortRef.current = null;
+        setLoading(false);
+      }
     }
   }, [client]);
 
@@ -51,9 +63,19 @@ export function StatsProvider({ children }: { children: ReactNode }) {
     if (isAuthenticated) {
       refresh();
     } else {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      requestIdRef.current += 1;
       setStats(null);
       setError(null);
+      setLoading(false);
     }
+
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      requestIdRef.current += 1;
+    };
   }, [isAuthenticated, refresh]);
 
   return (

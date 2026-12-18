@@ -16,7 +16,7 @@ function SearchAvatar({ name, authorId, size }: { name: string; authorId?: strin
 
   if (imageUrl && !imgError) {
     return (
-      <img src={imageUrl} alt={name} style={{
+      <img src={imageUrl} alt={name} loading="lazy" decoding="async" style={{
         width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0,
         backgroundColor: theme.colors.bgHover, margin: '0 auto 8px',
       }} onError={() => setImgError(true)} />

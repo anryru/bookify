@@ -45,6 +45,54 @@ describe('ABSClient request handling', () => {
 
     await expect(client.getMe()).rejects.toThrow();
   });
+
+  it('uses the dedicated bookmark endpoint when the server supports it', async () => {
+    const bookmarks = [
+      { libraryItemId: 'book-1', title: 'Chapter', time: 12, createdAt: 1000 },
+    ];
+    const fetchMock = stubFetch(
+      new Response(JSON.stringify({ bookmarks }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+
+    await expect(client.getBookmarks()).resolves.toEqual(bookmarks);
+    expect(fetchMock.mock.calls[0][0]).toBe('http://abs.test/api/me/bookmarks');
+  });
+
+  it('falls back to /api/me when the bookmark endpoint is not available', async () => {
+    const bookmarks = [
+      { libraryItemId: 'book-1', title: 'Chapter', time: 12, createdAt: 1000 },
+    ];
+    const fetchMock = stubFetch(
+      new Response('', { status: 404 }),
+      new Response(JSON.stringify({ bookmarks }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+
+    await expect(client.getBookmarks()).resolves.toEqual(bookmarks);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe('http://abs.test/api/me');
+  });
+
+  it('aborts an externally cancelled request', async () => {
+    const controller = new AbortController();
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => (
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })
+    )));
+
+    const request = client.getMe(controller.signal);
+    controller.abort();
+
+    await expect(request).rejects.toThrow('Request cancelled');
+  });
 });
 
 describe('ABSClient progress errors', () => {

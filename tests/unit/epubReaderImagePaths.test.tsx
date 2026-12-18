@@ -101,11 +101,11 @@ describe('EpubReader image paths', () => {
     const srcDoc =
       iframe.getAttribute('srcdoc') ?? (iframe as HTMLIFrameElement).srcdoc;
 
-    const match = srcDoc.match(/var sections = (.*?);\s*var hrefMap =/s);
+    const match = srcDoc.match(/var initialSectionHtml = (.*?);\s*var sectionCount =/s);
     expect(match).not.toBeNull();
 
-    const sections = JSON.parse(match![1]) as string[];
-    expect(sections[0]).toContain('data:image/png;base64,A');
-    expect(sections[0]).not.toContain('src="../images/picture.png"');
+    const initialHtml = JSON.parse(match![1]) as string;
+    expect(initialHtml).toContain('data:image/png;base64,A');
+    expect(initialHtml).not.toContain('src="../images/picture.png"');
   });
 });

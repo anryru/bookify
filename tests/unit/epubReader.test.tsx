@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const state = vi.hoisted(() => ({
@@ -104,24 +104,43 @@ describe('EpubReader resource resolution', () => {
     vi.clearAllMocks();
   });
 
-  it('resolves images relative to each section, including URL-encoded names and duplicate basenames', async () => {
+  it('loads only the initial section eagerly and resolves section images lazily', async () => {
     render(<EpubReader itemId="book-1" />);
 
     const iframe = await screen.findByTitle('E-book Reader');
     const srcDoc =
       iframe.getAttribute('srcdoc') ?? (iframe as HTMLIFrameElement).srcdoc;
 
-    const match = srcDoc.match(/var sections = (.*?);\s*var hrefMap =/s);
+    const match = srcDoc.match(/var initialSectionHtml = (.*?);\s*var sectionCount = (\d+);/s);
     expect(match).not.toBeNull();
 
-    const sections = JSON.parse(match![1]) as string[];
-    expect(sections).toHaveLength(2);
+    const initialHtml = JSON.parse(match![1]) as string;
+    expect(Number(match![2])).toBe(2);
 
-    expect(sections[0]).toContain('data:image/png;base64,A');
-    expect(sections[0]).toContain('data:image/png;base64,S');
-    expect(sections[0]).not.toContain('data:image/png;base64,B');
+    expect(initialHtml).toContain('data:image/png;base64,A');
+    expect(initialHtml).toContain('data:image/png;base64,S');
+    expect(initialHtml).not.toContain('data:image/png;base64,B');
+    expect(srcDoc).not.toContain('data:image/png;base64,B');
 
-    expect(sections[1]).toContain('data:image/png;base64,B');
-    expect(sections[1]).not.toContain('data:image/png;base64,A');
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage');
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'bookify-epub-request-section', itemId: 'book-1', section: 1 },
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'bookify-epub-section',
+          itemId: 'book-1',
+          section: 1,
+          html: expect.stringContaining('data:image/png;base64,B'),
+        }),
+        '*'
+      );
+    });
   });
 });

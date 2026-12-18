@@ -1,4 +1,6 @@
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
+
+const PLAY_TIMEOUT_MS = 15000;
 
 export class AudioEngine {
   private hls: Hls | null = null;
@@ -7,6 +9,9 @@ export class AudioEngine {
   private endedCallback: (() => void) | null = null;
   private errorCallback: ((error: string) => void) | null = null;
   private destroyed = false;
+  private pendingPlayAbort: ((error: Error) => void) | null = null;
+  private loadPromise: Promise<void> | null = null;
+  private loadGeneration = 0;
 
   constructor() {
     this.audio = new Audio();
@@ -45,17 +50,45 @@ export class AudioEngine {
     });
   }
 
-  loadStream(streamUrl: string, authToken?: string): void {
+  loadStream(streamUrl: string, authToken?: string): Promise<void> {
     this.destroy();
     this.destroyed = false;
     this.audio = new Audio();
     this.audio.preload = 'metadata';
     this.setupAudioListeners();
 
+    const generation = ++this.loadGeneration;
     const isHls = streamUrl.includes('.m3u8') || streamUrl.includes('/hls/') || streamUrl.includes('/stream/');
 
-    if (isHls && Hls.isSupported()) {
-      this.hls = new Hls({
+    if (!isHls) {
+      this.audio.src = streamUrl;
+      this.audio.load();
+      this.loadPromise = Promise.resolve();
+      return this.loadPromise;
+    }
+
+    this.loadPromise = this.loadHls(streamUrl, authToken, generation);
+    return this.loadPromise;
+  }
+
+  private async loadHls(
+    streamUrl: string,
+    authToken: string | undefined,
+    generation: number
+  ): Promise<void> {
+    let HlsModule: typeof import('hls.js') | null = null;
+    try {
+      HlsModule = await import('hls.js');
+    } catch (error) {
+      if (this.destroyed || generation !== this.loadGeneration) return;
+      console.error('Failed to lazy-load HLS support:', error);
+    }
+
+    if (this.destroyed || generation !== this.loadGeneration) return;
+
+    const HlsCtor = HlsModule?.default;
+    if (HlsCtor?.isSupported()) {
+      this.hls = new HlsCtor({
         enableWorker: true,
         lowLatencyMode: false,
         xhrSetup: (xhr) => {
@@ -64,7 +97,7 @@ export class AudioEngine {
           }
         },
       });
-      this.hls.on(Hls.Events.ERROR, (_event, data) => {
+      this.hls.on(HlsCtor.Events.ERROR, (_event, data) => {
         console.error('HLS error:', data.type, data.details, data.fatal);
         if (data.fatal) {
           this.errorCallback?.(`HLS ${data.type}: ${data.details}`);
@@ -72,42 +105,109 @@ export class AudioEngine {
       });
       this.hls.loadSource(streamUrl);
       this.hls.attachMedia(this.audio);
-    } else if (isHls && this.audio.canPlayType('application/vnd.apple.mpegurl')) {
-      this.audio.src = streamUrl;
-    } else {
-      this.audio.src = streamUrl;
-      this.audio.load();
+      return;
     }
+
+    // Native HLS (Safari) or an HLS-capable media element fallback.
+    this.audio.src = streamUrl;
+    this.audio.load();
   }
 
-  play(): Promise<void> {
-    if (this.destroyed || !this.audio.src) return Promise.resolve();
+  async play(): Promise<void> {
+    const currentLoad = this.loadPromise;
+    if (currentLoad) {
+      try {
+        await currentLoad;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Audio load failed';
+        this.errorCallback?.(message);
+        throw error;
+      }
+    }
+
+    if (this.destroyed) {
+      throw new Error('Audio engine destroyed');
+    }
+    if (!this.audio.src) {
+      throw new Error('Audio source is not loaded');
+    }
+
     if (this.audio.readyState >= 3) {
       // HAVE_FUTURE_DATA or HAVE_ENOUGH_DATA — can play immediately
-      return this.audio.play().catch((err) => {
-        this.errorCallback?.(err.message || 'Play failed');
-      });
+      try {
+        await this.audio.play();
+        return;
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error('Play failed');
+        this.errorCallback?.(error.message || 'Play failed');
+        throw error;
+      }
     }
-    // Wait for canplay event
-    return new Promise((resolve) => {
+
+    return new Promise((resolve, reject) => {
+      const audio = this.audio;
+      let settled = false;
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+      const cleanup = () => {
+        audio.removeEventListener('canplay', onCanPlay);
+        audio.removeEventListener('error', onError);
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        if (this.pendingPlayAbort === abortWait) {
+          this.pendingPlayAbort = null;
+        }
+      };
+
+      const settle = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
+
+      const abortWait = (error: Error) => {
+        settle(error);
+      };
+
       const onCanPlay = () => {
-        this.audio.removeEventListener('canplay', onCanPlay);
-        this.audio.removeEventListener('error', onError);
-        if (this.destroyed) { resolve(); return; }
-        this.audio.play().then(() => {
-          resolve();
-        }).catch((err) => {
-          this.errorCallback?.(err.message || 'Play failed');
-          resolve();
-        });
+        if (settled) return;
+        audio.removeEventListener('canplay', onCanPlay);
+        audio.removeEventListener('error', onError);
+        if (this.destroyed) {
+          settle(new Error('Audio engine destroyed'));
+          return;
+        }
+        audio.play().then(
+          () => settle(),
+          (err) => {
+            const error = err instanceof Error ? err : new Error('Play failed');
+            this.errorCallback?.(error.message || 'Play failed');
+            settle(error);
+          }
+        );
       };
+
       const onError = () => {
-        this.audio.removeEventListener('canplay', onCanPlay);
-        this.audio.removeEventListener('error', onError);
-        resolve();
+        const error = new Error('Audio playback failed');
+        this.errorCallback?.(error.message);
+        settle(error);
       };
-      this.audio.addEventListener('canplay', onCanPlay);
-      this.audio.addEventListener('error', onError);
+
+      this.pendingPlayAbort = abortWait;
+      audio.addEventListener('canplay', onCanPlay);
+      audio.addEventListener('error', onError);
+      timeoutId = setTimeout(() => {
+        const error = new Error('Audio playback timed out');
+        this.errorCallback?.(error.message);
+        settle(error);
+      }, PLAY_TIMEOUT_MS);
     });
   }
 
@@ -167,6 +267,10 @@ export class AudioEngine {
 
   destroy(): void {
     this.destroyed = true;
+    this.loadGeneration += 1;
+    this.loadPromise = null;
+    this.pendingPlayAbort?.(new Error('Audio engine destroyed'));
+    this.pendingPlayAbort = null;
     if (this.hls) {
       this.hls.destroy();
       this.hls = null;

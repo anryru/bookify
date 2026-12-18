@@ -3,6 +3,15 @@ productName: Bookify
 directories:
   output: release
 
+# Keep only Chromium locales that Bookify can actually use. Electron-builder
+# matches these names exactly: macOS uses *.lproj, Windows/Linux use *.pak.
+# The app's own UI is translated separately via i18next (en/ru).
+electronLanguages:
+  - en
+  - en-US
+  - en-GB
+  - ru
+
 publish:
   provider: github
   owner: anryru

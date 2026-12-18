@@ -19,7 +19,7 @@ export function BookFrame({ children, hasPlayer }: BookFrameProps) {
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, background: c.bgSurface }} />
 
       {/* Scrollable content — middle layer (zIndex 1) */}
-      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: hasPlayer ? '44px 32px 19px' : '44px 32px 19px', boxSizing: 'border-box' }}>
+      <div data-book-scroll="true" style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: hasPlayer ? '44px 32px 19px' : '44px 32px 19px', boxSizing: 'border-box' }}>
         {children}
       </div>
 

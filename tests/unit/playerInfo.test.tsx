@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../../src/renderer/context/PlayerContext', () => ({
   usePlayer: () => state.player,
+  usePlayerPlayback: () => state.player,
   PLAYBACK_RATES: [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2],
 }));
 
@@ -128,6 +129,17 @@ describe('book playback controls and current book info', () => {
 
     expect(state.player.playBook).toHaveBeenCalledWith(book);
     expect(state.player.togglePlay).not.toHaveBeenCalled();
+  });
+
+  it('lazy-loads cover images for book cards', () => {
+    const book = makeBook();
+    state.player = makePlayer();
+
+    const { container } = render(<BookCard book={book} />);
+    const image = container.querySelector('img');
+
+    expect(image?.getAttribute('loading')).toBe('lazy');
+    expect(image?.getAttribute('decoding')).toBe('async');
   });
 
   it('shows the title and author in the player bar when library item name fields are empty', () => {

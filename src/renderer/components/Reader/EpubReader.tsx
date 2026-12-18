@@ -1,217 +1,166 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import ePub from 'epubjs';
 import type { MediaProgress } from '../../types/abs';
+import type {
+  EpubBook,
+  EpubFactory,
+  EpubSection,
+  EpubTocEntry,
+  EpubZip,
+} from './epub/epubTypes';
+import { normalizeEpubPath, splitFragment } from './epub/epubPaths';
+import { mapTocEntries, resolveServerProgressSection } from './epub/epubToc';
+import {
+  collectImageReferences,
+  contentToHtml,
+  imageMimeType,
+  rewriteSectionResources,
+} from './epub/epubResources';
+import { loadReadingProgress, saveReadingProgress } from './epub/epubProgress';
+import { buildReaderDocument } from './epub/epubDocument';
+import { EpubTocTree } from './epub/EpubTocTree';
 
 interface EpubReaderProps {
   itemId: string;
   onClose?: () => void;
 }
 
-interface EpubTocEntry {
-  label: string;
-  index: number;
-  fragment: string;
-  subitems: EpubTocEntry[];
-}
-
-interface EpubReadingProgress {
-  section: number;
-  scrollTop: number;
-  updatedAt: number;
-}
-
-const EPUB_PROGRESS_STORAGE_PREFIX = 'bookify_epub_progress_';
-
-function loadReadingProgress(itemId: string): EpubReadingProgress | null {
-  try {
-    const raw = localStorage.getItem(`${EPUB_PROGRESS_STORAGE_PREFIX}${itemId}`);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed.section !== 'number' || typeof parsed.scrollTop !== 'number') {
-      return null;
-    }
-
-    return {
-      section: parsed.section,
-      scrollTop: parsed.scrollTop,
-      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function saveReadingProgress(itemId: string, progress: EpubReadingProgress): void {
-  try {
-    localStorage.setItem(
-      `${EPUB_PROGRESS_STORAGE_PREFIX}${itemId}`,
-      JSON.stringify(progress)
-    );
-  } catch {
-    // Reading can continue if local persistence is unavailable.
-  }
-}
-
-function mapTocEntries(
-  items: any,
-  book: any,
-  sectionIndexByPath: Map<string, number>,
-  sectionIndexByFileName: Map<string, number>
-): EpubTocEntry[] {
-  if (!Array.isArray(items)) return [];
-
-  const navBase = book.packaging?.navPath ?? book.packaging?.ncxPath ?? '';
-
-  const resolveIndex = (href: string): number => {
-    if (!href) return -1;
-
-    const candidates = [
-      navBase ? resolveEpubReference(navBase, href) : normalizeEpubPath(href),
-      normalizeEpubPath(href),
-    ];
-
-    for (const candidate of candidates) {
-      const index = sectionIndexByPath.get(
-        normalizeEpubPath(splitFragment(candidate).path)
-      );
-      if (index !== undefined) return index;
-    }
-
-    const fileName = normalizeEpubPath(splitFragment(href).path).split('/').pop() ?? '';
-    return fileName ? sectionIndexByFileName.get(fileName) ?? -1 : -1;
-  };
-
-  const entries: EpubTocEntry[] = [];
-  for (const item of items) {
-    const label = String(item?.label ?? '').replace(/\s+/g, ' ').trim();
-    const index = resolveIndex(typeof item?.href === 'string' ? item.href : '');
-    const subitems = mapTocEntries(
-      item?.subitems,
-      book,
-      sectionIndexByPath,
-      sectionIndexByFileName
-    );
-
-    if (!label && subitems.length === 0) continue;
-    if (index < 0 && subitems.length === 0) continue;
-
-    const rawHref = typeof item?.href === 'string' ? item.href : '';
-    const fragment = rawHref
-      ? safeDecodePath(splitFragment(rawHref).fragment.replace(/^#/, ''))
-      : '';
-
-    entries.push({ label, index, fragment, subitems });
-  }
-
-  return entries;
-}
-
-function resolveServerProgressSection(
-  progress: MediaProgress,
-  book: any,
-  hrefs: string[],
-  sectionIndexByPath: Map<string, number>,
-  sectionCfis: string[]
-): number {
-  if (progress.ebookLocation) {
-    try {
-      const section = book.spine?.get?.(progress.ebookLocation);
-      if (section?.href) {
-        const index = sectionIndexByPath.get(normalizeEpubPath(splitFragment(section.href).path));
-        if (index !== undefined) return index;
-      }
-    } catch {
-      // Invalid or unsupported CFI.
-    }
-
-    const cfiIndex = sectionCfis.indexOf(progress.ebookLocation);
-    if (cfiIndex >= 0) return cfiIndex;
-  }
-
-  if (typeof progress.ebookProgress === 'number' && hrefs.length > 0) {
-    return Math.min(
-      hrefs.length - 1,
-      Math.max(0, Math.floor(progress.ebookProgress * hrefs.length))
-    );
-  }
-
-  return -1;
-}
-
-function safeDecodePath(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-function splitFragment(reference: string): { path: string; fragment: string } {
-  const hashIndex = reference.indexOf('#');
-  if (hashIndex === -1) return { path: reference, fragment: '' };
-  return { path: reference.slice(0, hashIndex), fragment: reference.slice(hashIndex) };
-}
-
-function normalizeEpubPath(value: string): string {
-  const decoded = safeDecodePath(value).replace(/\\/g, '/');
-  const parts: string[] = [];
-
-  for (const part of decoded.split('/')) {
-    if (!part || part === '.') continue;
-    if (part === '..') {
-      parts.pop();
-      continue;
-    }
-    parts.push(part);
-  }
-
-  return parts.join('/');
-}
-
-function isExternalReference(reference: string): boolean {
-  return (
-    reference.startsWith('#') ||
-    reference.startsWith('//') ||
-    /^[a-z][a-z0-9+.-]*:/i.test(reference)
-  );
-}
-
-function resolveEpubReference(sectionHref: string, reference: string): string {
-  const pathOnly = splitFragment(reference).path.split('?')[0];
-  if (!pathOnly) return '';
-
-  if (pathOnly.startsWith('/')) {
-    return normalizeEpubPath(pathOnly);
-  }
-
-  const sectionPath = normalizeEpubPath(splitFragment(sectionHref).path);
-  const slashIndex = sectionPath.lastIndexOf('/');
-  const sectionDir = slashIndex === -1 ? '' : sectionPath.slice(0, slashIndex);
-
-  return normalizeEpubPath(sectionDir ? `${sectionDir}/${pathOnly}` : pathOnly);
-}
-
 export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   const { client } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
-  const bookRef = useRef<any>(null);
+  const bookRef = useRef<EpubBook | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const sectionCfisRef = useRef<string[]>([]);
+  const hrefsRef = useRef<string[]>([]);
+  const spineSectionsRef = useRef<EpubSection[]>([]);
+  const sectionIndexByPathRef = useRef<Map<string, number>>(new Map());
+  const sectionHrefByPathRef = useRef<Map<string, string>>(new Map());
+  const imageFileByPathRef = useRef<Map<string, string>>(new Map());
+  const imagePathsRef = useRef<Set<string>>(new Set());
+  const imageCacheRef = useRef<Map<string, string>>(new Map());
+  const zipRef = useRef<EpubZip | null>(null);
+  const sectionHtmlCacheRef = useRef<Map<number, string>>(new Map());
+  const sectionPendingRef = useRef<Map<number, Promise<string>>>(new Map());
+  const sectionCfisRef = useRef<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readerHtml, setReaderHtml] = useState<string | null>(null);
   const [tocEntries, setTocEntries] = useState<EpubTocEntry[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
 
+  const loadImageData = useCallback(async (normalizedPath: string): Promise<string> => {
+    const cached = imageCacheRef.current.get(normalizedPath);
+    if (cached) return cached;
+
+    const originalPath = imageFileByPathRef.current.get(normalizedPath);
+    const zip = zipRef.current;
+    if (!originalPath || !zip) return '';
+
+    try {
+      const file = zip.file(originalPath);
+      if (!file) return '';
+      const base64 = await file.async('base64');
+      const dataUrl = `data:${imageMimeType(originalPath)};base64,${base64}`;
+      imageCacheRef.current.set(normalizedPath, dataUrl);
+      return dataUrl;
+    } catch (error) {
+      console.warn('Failed to load image:', originalPath, error);
+      return '';
+    }
+  }, []);
+
+  const loadSectionHtml = useCallback(async (index: number): Promise<string> => {
+    const cached = sectionHtmlCacheRef.current.get(index);
+    if (cached !== undefined) return cached;
+
+    const pending = sectionPendingRef.current.get(index);
+    if (pending) return pending;
+
+    const book = bookRef.current;
+    const section = spineSectionsRef.current[index];
+    const href = hrefsRef.current[index];
+    if (!book || !section || !href) return '';
+
+    const loadPromise = (async () => {
+      try {
+        const content = await section.load(book.load.bind(book));
+
+        let cfi = '';
+        try {
+          if (typeof section.cfiFromElement === 'function' && section.document?.body) {
+            cfi = section.cfiFromElement(section.document.body);
+          } else if (typeof section.cfiBase === 'string') {
+            cfi = section.cfiBase;
+          }
+        } catch {
+          cfi = '';
+        }
+        if (cfi) sectionCfisRef.current.set(index, cfi);
+
+        let htmlStr = contentToHtml(content);
+        htmlStr = htmlStr.replace(/<base[^>]*>/gi, '');
+
+        const imageReferences = collectImageReferences(
+          htmlStr,
+          section.url || href,
+          imagePathsRef.current
+        );
+        await Promise.all(imageReferences.map(loadImageData));
+
+        htmlStr = rewriteSectionResources(
+          htmlStr,
+          href,
+          section.url,
+          imageCacheRef.current,
+          sectionHrefByPathRef.current
+        );
+
+        sectionHtmlCacheRef.current.set(index, htmlStr);
+        return htmlStr;
+      } catch (err) {
+        console.error('Error rendering section:', href, err);
+        sectionHtmlCacheRef.current.set(index, '');
+        return '';
+      }
+    })();
+
+    sectionPendingRef.current.set(index, loadPromise);
+    try {
+      return await loadPromise;
+    } finally {
+      sectionPendingRef.current.delete(index);
+    }
+  }, [loadImageData]);
+
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
-      if (!data || data.type !== 'bookify-epub-progress' || data.itemId !== itemId) {
+      if (!data || data.itemId !== itemId) {
+        return;
+      }
+
+      if (data.type === 'bookify-epub-request-section') {
+        const requestedSection = Number(data.section);
+        if (!Number.isInteger(requestedSection) || requestedSection < 0) return;
+
+        void loadSectionHtml(requestedSection).then((html) => {
+          iframeRef.current?.contentWindow?.postMessage(
+            {
+              type: 'bookify-epub-section',
+              itemId,
+              section: requestedSection,
+              html,
+            },
+            '*'
+          );
+        });
+        return;
+      }
+
+      if (data.type !== 'bookify-epub-progress') {
         return;
       }
 
@@ -226,7 +175,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         updatedAt: Date.now(),
       });
 
-      const cfi = sectionCfisRef.current[section];
+      const cfi = sectionCfisRef.current.get(section) ?? '';
       const rawProgress = Number(data.progress);
       const ebookProgress = Number.isFinite(rawProgress)
         ? Math.min(1, Math.max(0, rawProgress))
@@ -246,7 +195,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [client, itemId]);
+  }, [client, itemId, loadSectionHtml]);
 
   useEffect(() => {
     if (!client) {
@@ -259,7 +208,17 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
     let cancelled = false;
     setTocEntries([]);
     setTocOpen(false);
-    sectionCfisRef.current = [];
+    sectionCfisRef.current = new Map();
+    sectionHtmlCacheRef.current = new Map();
+    sectionPendingRef.current = new Map();
+    imageCacheRef.current = new Map();
+    imageFileByPathRef.current = new Map();
+    imagePathsRef.current = new Set();
+    hrefsRef.current = [];
+    spineSectionsRef.current = [];
+    sectionIndexByPathRef.current = new Map();
+    sectionHrefByPathRef.current = new Map();
+    zipRef.current = null;
 
     async function loadBook() {
       try {
@@ -292,7 +251,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         const buffer = await response.arrayBuffer();
         if (cancelled) return;
 
-        const book = (ePub as any)();
+        const book = (ePub as unknown as EpubFactory)();
         await book.open(buffer, 'binary');
         bookRef.current = book;
 
@@ -305,8 +264,8 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
         }
 
         const hrefs: string[] = [];
-        book.spine.each((item: any) => hrefs.push(item.href));
-        const spineSections = hrefs.map((href) => book.spine.get(href));
+        book.spine.each((section) => hrefs.push(section.href));
+        const spineSections = hrefs.map((href) => book.spine.get(href) as EpubSection);
 
         const sectionIndexByPath = new Map<string, number>();
         const sectionIndexByFileName = new Map<string, number>();
@@ -326,39 +285,6 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           }
         });
 
-        // Build a map of all image resources in the EPUB as data URLs.
-        // Paths are normalized and resolved relative to the section that references them.
-        const imageDataUrlByPath = new Map<string, string>();
-        try {
-          // Get image files from the JSZip archive
-          let imageFiles: string[] = [];
-          const zip = book.archive?.zip;
-          if (zip?.files) {
-            imageFiles = Object.keys(zip.files)
-              .filter(f => /\.(png|jpg|jpeg|gif|svg|webp|bmp)$/i.test(f));
-          }
-
-          for (const filePath of imageFiles) {
-            try {
-              // Load directly from JSZip
-              const fileData = await zip.file(filePath).async('base64');
-              // Determine MIME type from extension
-              const ext = filePath.split('.').pop()?.toLowerCase() || '';
-              const mimeMap: Record<string, string> = {
-                png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-                gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', bmp: 'image/bmp',
-              };
-              const mime = mimeMap[ext] || 'image/png';
-              const dataUrl = `data:${mime};base64,${fileData}`;
-              imageDataUrlByPath.set(normalizeEpubPath(filePath), dataUrl);
-            } catch (e) {
-              console.warn('Failed to load image:', filePath, e);
-            }
-          }
-        } catch (e) {
-          console.warn('Error building image cache:', e);
-        }
-
         const sectionHrefByPath = new Map<string, string>();
         hrefs.forEach((href, index) => {
           sectionHrefByPath.set(normalizeEpubPath(splitFragment(href).path), href);
@@ -368,71 +294,27 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           }
         });
 
-        // Render all sections to HTML strings
-        const sectionHTMLs: string[] = [];
-        const sectionCfis: string[] = [];
-        for (const [index, href] of hrefs.entries()) {
-          try {
-            const section = spineSections[index];
-            const content = await section.load(book.load.bind(book));
-
-            let sectionCfi = '';
-            try {
-              if (typeof section.cfiFromElement === 'function' && section.document?.body) {
-                sectionCfi = section.cfiFromElement(section.document.body);
-              } else if (typeof section.cfiBase === 'string') {
-                sectionCfi = section.cfiBase;
-              }
-            } catch {
-              sectionCfi = '';
+        const imageFileByPath = new Map<string, string>();
+        const zip = book.archive?.zip ?? null;
+        if (zip?.files) {
+          for (const filePath of Object.keys(zip.files)) {
+            if (/\.(png|jpg|jpeg|gif|svg|webp|bmp)$/i.test(filePath)) {
+              imageFileByPath.set(normalizeEpubPath(filePath), filePath);
             }
-            sectionCfis.push(sectionCfi);
-
-            // Get the raw HTML content from the section
-            let htmlStr = '';
-            if (typeof content === 'string') {
-              htmlStr = content;
-            } else if (content instanceof Document) {
-              htmlStr = content.documentElement.outerHTML;
-            } else if (content instanceof HTMLElement) {
-              htmlStr = content.outerHTML;
-            } else if (content) {
-              htmlStr = content.toString();
-            }
-
-            // Remove <base> tags
-            htmlStr = htmlStr.replace(/<base[^>]*>/gi, '');
-
-            // Resolve URLs relative to the section and replace images with data URLs.
-            htmlStr = htmlStr.replace(/(src|href|xlink:href)=["']([^"']+)["']/g, (match, attr, reference) => {
-              if (isExternalReference(reference)) return match;
-
-              const { fragment } = splitFragment(reference);
-              const resolutionBase = section.url || href;
-              const resolved = resolveEpubReference(resolutionBase, reference);
-              if (!resolved) return match;
-              const direct = normalizeEpubPath(splitFragment(reference).path.split('?')[0]);
-
-              const dataUrl = imageDataUrlByPath.get(resolved) ?? imageDataUrlByPath.get(direct);
-              if (dataUrl) {
-                return `${attr}="${dataUrl}"`;
-              }
-
-              const sectionHref = sectionHrefByPath.get(resolved) ?? sectionHrefByPath.get(direct);
-              if (sectionHref) {
-                return `${attr}="${sectionHref}${fragment}"`;
-              }
-
-              return match;
-            });
-
-            sectionHTMLs.push(htmlStr);
-          } catch (err) {
-            console.error('Error rendering section:', href, err);
-            sectionHTMLs.push('');
-            sectionCfis.push('');
           }
         }
+
+        hrefsRef.current = hrefs;
+        spineSectionsRef.current = spineSections;
+        sectionIndexByPathRef.current = sectionIndexByPath;
+        sectionHrefByPathRef.current = sectionHrefByPath;
+        imageFileByPathRef.current = imageFileByPath;
+        imagePathsRef.current = new Set(imageFileByPath.keys());
+        zipRef.current = zip;
+        imageCacheRef.current = new Map();
+        sectionHtmlCacheRef.current = new Map();
+        sectionPendingRef.current = new Map();
+        sectionCfisRef.current = new Map();
 
         if (cancelled) return;
 
@@ -476,7 +358,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
               book,
               hrefs,
               sectionIndexByPath,
-              sectionCfis
+              sectionCfisRef.current
             );
             if (serverSection >= 0) {
               initialSection = serverSection;
@@ -487,177 +369,17 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
         initialSection = Math.min(Math.max(0, initialSection), Math.max(0, hrefs.length - 1));
         initialScrollTop = Math.max(0, Number(initialScrollTop) || 0);
-        sectionCfisRef.current = sectionCfis;
 
+        const initialSectionHtml = await loadSectionHtml(initialSection);
         if (cancelled) return;
 
-        const styles = `
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          html, body { height: 100%; overflow: hidden; }
-          body { font-family: Georgia, 'Times New Roman', serif; background: #f5f0e8; color: #333; }
-          #app { display: flex; flex-direction: column; height: 100%; }
-          .toolbar { flex-shrink: 0; height: 40px; background: #e8e0d0; border-bottom: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 8px; }
-          .toolbar button { background: none; border: none; color: #333; font-size: 20px; cursor: pointer; padding: 4px 12px; }
-          .toolbar span { font-size: 12px; color: #666; }
-          .viewer { flex: 1; overflow-y: auto; padding: 24px 48px 48px; }
-          .section { max-width: 700px; margin: 0 auto 2em; line-height: 1.8; font-size: 18px; }
-          .section img { max-width: 100%; height: auto; }
-          .section svg { max-width: 100%; height: auto; }
-          .section svg image { max-width: 100%; }
-          .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: #666; }
-          .spinner { width: 32px; height: 32px; border: 3px solid #ccc; border-top-color: #666; border-radius: 50%; animation: spin 0.8s linear infinite; }
-          @keyframes spin { to { transform: rotate(360deg); } }
-        `;
-
-        const sectionsJSON = JSON.stringify(sectionHTMLs);
-
-        // Build href → section index map for link navigation
-        const hrefToIndex = new Map<string, number>();
-        hrefs.forEach((href, idx) => {
-          hrefToIndex.set(href, idx);
-          // Also map by filename only (e.g. "notes.xhtml")
-          const fileName = href.split('/').pop() || href;
-          if (!hrefToIndex.has(fileName)) hrefToIndex.set(fileName, idx);
-          // Also map by filename without fragment (e.g. "notes.xhtml#note1")
-          const baseName = fileName.split('#')[0];
-          if (baseName && !hrefToIndex.has(baseName)) hrefToIndex.set(baseName, idx);
+        const html = buildReaderDocument({
+          hrefs,
+          initialSectionHtml,
+          itemId,
+          initialSection,
+          initialScrollTop,
         });
-        const hrefMapJSON = JSON.stringify(Object.fromEntries(hrefToIndex));
-
-        const html = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>${styles}</style>
-</head>
-<body>
-<div class="loading" id="loading">
-  <div class="spinner"></div>
-  <span>Loading book...</span>
-</div>
-<div id="app" style="display:none;">
-  <div class="toolbar">
-    <button id="prevBtn">‹</button>
-    <span id="pageInfo">1 / ${hrefs.length}</span>
-    <button id="nextBtn">›</button>
-  </div>
-  <div class="viewer" id="viewer"></div>
-</div>
-<script>
-var sections = ${sectionsJSON};
-var hrefMap = ${hrefMapJSON};
-var itemId = ${JSON.stringify(itemId)};
-var initialSection = ${JSON.stringify(initialSection)};
-var initialScrollTop = ${JSON.stringify(initialScrollTop)};
-var current = 0;
-var progressInitialized = false;
-var scrollReportTimer = null;
-var viewer = document.getElementById('viewer');
-var pageInfo = document.getElementById('pageInfo');
-
-function showSection(idx, fragment) {
-  if (idx < 0 || idx >= sections.length) return;
-  current = idx;
-  viewer.innerHTML = '<div class="section">' + sections[idx] + '</div>';
-  viewer.scrollTop = 0;
-  pageInfo.textContent = (idx + 1) + ' / ' + sections.length;
-  // Re-attach link handlers after content change
-  attachLinkHandlers();
-  if (fragment) {
-    var target = document.getElementById(fragment);
-    if (target && viewer.contains(target)) {
-      var targetRect = target.getBoundingClientRect();
-      var viewerRect = viewer.getBoundingClientRect();
-      viewer.scrollTop += targetRect.top - viewerRect.top;
-    }
-  }
-  if (progressInitialized) reportProgress();
-}
-
-function reportProgress() {
-  if (!progressInitialized) return;
-  var scrollable = viewer.scrollHeight - viewer.clientHeight;
-  var within = scrollable > 0 ? viewer.scrollTop / scrollable : 0;
-  if (!isFinite(within)) within = 0;
-  within = Math.max(0, Math.min(1, within));
-  var progress = sections.length ? (current + within) / sections.length : 0;
-  if (!isFinite(progress)) progress = 0;
-  window.parent.postMessage({
-    type: 'bookify-epub-progress',
-    itemId: itemId,
-    section: current,
-    scrollTop: viewer.scrollTop,
-    progress: Math.max(0, Math.min(1, progress))
-  }, '*');
-}
-
-function resolveHref(href) {
-  // Strip fragment (#note1)
-  var base = href.split('#')[0];
-  // Try full path, then filename only
-  if (hrefMap[href] !== undefined) return hrefMap[href];
-  if (hrefMap[base] !== undefined) return hrefMap[base];
-  var fileName = base.split('/').pop() || base;
-  if (hrefMap[fileName] !== undefined) return hrefMap[fileName];
-  return -1;
-}
-
-function attachLinkHandlers() {
-  var links = viewer.querySelectorAll('a[href]');
-  links.forEach(function(a) {
-    a.addEventListener('click', function(e) {
-      var href = a.getAttribute('href');
-      if (!href) return;
-      // External links — open in new tab
-      if (href.startsWith('http://') || href.startsWith('https://')) {
-        e.preventDefault();
-        window.open(href, '_blank');
-        return;
-      }
-      // Internal link — try to resolve to a section
-      var idx = resolveHref(href);
-      if (idx >= 0) {
-        e.preventDefault();
-        var hashIndex = href.indexOf('#');
-        var fragment = hashIndex >= 0 ? href.slice(hashIndex + 1) : '';
-        showSection(idx, fragment);
-      }
-      // If not found, let it do nothing (broken link)
-    });
-  });
-}
-
-window.addEventListener('message', function(event) {
-  var data = event.data;
-  if (!data || data.type !== 'bookify-epub-show-section') return;
-  var idx = Number(data.index);
-  if (Number.isInteger(idx)) {
-    showSection(idx, typeof data.fragment === 'string' ? data.fragment : '');
-  }
-});
-
-viewer.addEventListener('scroll', function() {
-  if (!progressInitialized) return;
-  clearTimeout(scrollReportTimer);
-  scrollReportTimer = setTimeout(reportProgress, 200);
-});
-
-document.getElementById('prevBtn').addEventListener('click', function() { showSection(current - 1); });
-document.getElementById('nextBtn').addEventListener('click', function() { showSection(current + 1); });
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'ArrowLeft') showSection(current - 1);
-  if (e.key === 'ArrowRight') showSection(current + 1);
-});
-
-document.getElementById('loading').style.display = 'none';
-document.getElementById('app').style.display = 'flex';
-showSection(initialSection);
-viewer.scrollTop = initialScrollTop;
-progressInitialized = true;
-</script>
-</body>
-</html>`;
 
         setReaderHtml(html);
         setLoading(false);
@@ -671,9 +393,12 @@ progressInitialized = true;
 
     return () => {
       cancelled = true;
-      if (bookRef.current) bookRef.current.destroy();
+      bookRef.current?.destroy?.();
+      bookRef.current = null;
+      sectionHtmlCacheRef.current = new Map();
+      sectionPendingRef.current = new Map();
     };
-  }, [client, itemId]);
+  }, [client, itemId, loadSectionHtml]);
 
   const handleTocSelect = (index: number, fragment: string) => {
     iframeRef.current?.contentWindow?.postMessage(
@@ -682,51 +407,6 @@ progressInitialized = true;
     );
     setTocOpen(false);
   };
-
-  const renderTocEntries = (entries: EpubTocEntry[], depth = 0): ReactNode => (
-    <>
-      {entries.map((entry, index) => (
-        <div
-          key={`${depth}-${index}-${entry.label}`}
-          style={{ paddingLeft: depth * 12 }}
-        >
-          {entry.index >= 0 ? (
-            <button
-              type="button"
-              onClick={() => handleTocSelect(entry.index, entry.fragment)}
-              style={{
-                display: 'block',
-                width: '100%',
-                padding: '6px 12px',
-                border: 'none',
-                background: 'transparent',
-                color: theme.colors.textSecondary,
-                fontFamily: theme.fonts.family,
-                fontSize: theme.fonts.sizeSm,
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              {entry.label}
-            </button>
-          ) : (
-            <div
-              style={{
-                padding: '6px 12px',
-                color: theme.colors.textMuted,
-                fontFamily: theme.fonts.family,
-                fontSize: theme.fonts.sizeSm,
-                fontWeight: 600,
-              }}
-            >
-              {entry.label}
-            </div>
-          )}
-          {entry.subitems.length > 0 && renderTocEntries(entry.subitems, depth + 1)}
-        </div>
-      ))}
-    </>
-  );
 
   if (error) {
     return (
@@ -849,7 +529,7 @@ progressInitialized = true;
             </button>
           </div>
           <div style={{ overflowY: 'auto', padding: '8px 0' }}>
-            {renderTocEntries(tocEntries)}
+            <EpubTocTree entries={tocEntries} onSelect={handleTocSelect} />
           </div>
         </div>
       )}

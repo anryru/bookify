@@ -11,6 +11,12 @@ import {
 import { LyricsSyncerClient } from './lyricsSyncerClient';
 import { LyricsSyncerService } from './lyricsSyncerService';
 import { checkForUpdates, getUpdateState, quitAndInstallUpdate } from './updater';
+import {
+  isAllowedLyricsDirectory,
+  isSafeLibraryItemId,
+  isSafeLyricsFilename,
+  resolveAllowedLyricsPath,
+} from './lyricsFiles';
 import type {
   LyricsSyncerStartOptions,
   LyricsSyncerUpdate,
@@ -72,8 +78,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     'lyrics-syncer:start',
     (_event, libraryItemId: string, options?: LyricsSyncerStartOptions) => {
-      if (typeof libraryItemId !== 'string' || !libraryItemId) {
-        throw new Error('libraryItemId is required');
+      if (typeof libraryItemId !== 'string' || !isSafeLibraryItemId(libraryItemId)) {
+        throw new Error('Invalid libraryItemId');
       }
       return getLyricsSyncerService().startGeneration(libraryItemId, options);
     }
@@ -118,7 +124,13 @@ export function registerIpcHandlers(): void {
   });
   ipcMain.handle('window:maximize', () => {
     const win = BrowserWindow.getFocusedWindow();
-    if (win) win.isMaximized() ? win.unmaximize() : win.maximize();
+    if (win) {
+      if (win.isMaximized()) {
+        win.unmaximize();
+      } else {
+        win.maximize();
+      }
+    }
   });
   ipcMain.handle('window:close', () => {
     BrowserWindow.getFocusedWindow()?.close();
@@ -133,7 +145,15 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('lyrics:read', (_event, filePath: string) => {
     try {
-      const data = fs.readFileSync(filePath, 'utf-8');
+      if (typeof filePath !== 'string') {
+        return { success: false, error: 'Access denied' };
+      }
+      const baseDir = getSettings().bookLyricsPath?.trim() || '';
+      const resolved = resolveAllowedLyricsPath(baseDir, filePath);
+      if (!resolved) {
+        return { success: false, error: 'Access denied' };
+      }
+      const data = fs.readFileSync(resolved, 'utf-8');
       return { success: true, data };
     } catch (error) {
       return { success: false, error: String(error) };
@@ -142,6 +162,13 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('lyrics:write', async (_event, dir: string, filename: string, content: string) => {
     try {
+      if (typeof dir !== 'string' || typeof filename !== 'string' || typeof content !== 'string') {
+        return { success: false, error: 'Access denied' };
+      }
+      const baseDir = getSettings().bookLyricsPath?.trim() || '';
+      if (!isAllowedLyricsDirectory(baseDir, dir) || !isSafeLyricsFilename(filename)) {
+        return { success: false, error: 'Access denied' };
+      }
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }

@@ -77,7 +77,7 @@ vi.mock('../../src/renderer/context/SettingsContext', () => ({
   useSettings: () => ({ settings: state.settings }),
 }));
 
-import { PlayerProvider, usePlayer } from '../../src/renderer/context/PlayerContext';
+import { PlayerProvider, usePlayer, usePlayerPlayback } from '../../src/renderer/context/PlayerContext';
 
 type Player = ReturnType<typeof usePlayer>;
 
@@ -225,6 +225,37 @@ function renderPlayer() {
     </PlayerProvider>
   );
   return { ...utils, getPlayer: () => player };
+}
+
+function renderPlaybackSubscribers() {
+  let player!: Player;
+  let playback!: ReturnType<typeof usePlayerPlayback>;
+  let lowFrequencyRenders = 0;
+
+  function TimeSubscriber() {
+    player = usePlayer();
+    return null;
+  }
+
+  function PlaybackSubscriber() {
+    playback = usePlayerPlayback();
+    lowFrequencyRenders += 1;
+    return null;
+  }
+
+  render(
+    <PlayerProvider>
+      <TimeSubscriber />
+      <PlaybackSubscriber />
+    </PlayerProvider>
+  );
+
+  return {
+    getPlayer: () => player,
+    getPlayback: () => playback,
+    getLowFrequencyRenders: () => lowFrequencyRenders,
+    resetLowFrequencyRenders: () => { lowFrequencyRenders = 0; },
+  };
 }
 
 async function flushPromises() {
@@ -390,6 +421,26 @@ describe('player sessions and resume', () => {
     expect(getPlayer().isPlaying).toBe(true);
   });
 
+  it('does not re-render low-frequency playback subscribers when time updates', async () => {
+    const book = makeBook();
+    const subscribers = renderPlaybackSubscribers();
+    await flushPromises();
+
+    await act(async () => {
+      await subscribers.getPlayer().playBook(book);
+    });
+
+    subscribers.resetLowFrequencyRenders();
+    await act(async () => {
+      state.engines[0].onTimeUpdateCallback?.(25);
+      await Promise.resolve();
+    });
+
+    expect(subscribers.getPlayer().currentTime).toBe(25);
+    expect(subscribers.getPlayback().currentBook?.id).toBe('book-1');
+    expect(subscribers.getLowFrequencyRenders()).toBe(0);
+  });
+
   it('creates the audio engine only once across provider re-renders', async () => {
     const { getPlayer } = renderPlayer();
     await flushPromises();
@@ -428,6 +479,65 @@ describe('player sessions and resume', () => {
       tracker.stopTracking.mock.calls.length > 0 ||
       state.client.closeSession.mock.calls.length > 0;
     expect(sessionClosed).toBe(true);
+  });
+
+  it('does not treat a rejected play() as a successful playback start', async () => {
+    const book = makeBook();
+    const { getPlayer } = renderPlayer();
+    await flushPromises();
+
+    const engine = state.engines[0];
+    engine.play.mockRejectedValueOnce(new Error('blocked by autoplay policy'));
+
+    await act(async () => {
+      await expect(getPlayer().playBook(book)).rejects.toThrow('blocked by autoplay policy');
+    });
+
+    expect(getPlayer().isPlaying).toBe(false);
+    expect(getPlayer().sessionId).toBeNull();
+    expect(state.trackers[0]?.startTracking).not.toHaveBeenCalled();
+    expect(state.client.closeSession).toHaveBeenCalledWith(
+      'session-1',
+      expect.objectContaining({ currentTime: 30, timeListened: 0 })
+    );
+  });
+
+  it('uses the latest playback settings when auto-advancing the queue', async () => {
+    const firstBook = { ...makeBook(), id: 'book-1', name: 'Book 1' };
+    const secondBook = { ...makeBook(), id: 'book-2', name: 'Book 2' };
+    state.client.playItem.mockImplementation(async (itemId: string) => (
+      makePlayResponse({
+        id: `session-${itemId}`,
+        libraryItemId: itemId,
+        bookId: itemId,
+        streamUrl: 'http://abs.test/hls/book/index.m3u8',
+        audioTracks: [],
+      })
+    ));
+
+    const { getPlayer } = renderPlayer();
+    await flushPromises();
+
+    await act(async () => {
+      await getPlayer().playQueue([firstBook, secondBook], 0);
+    });
+
+    await act(async () => {
+      getPlayer().setPlaybackRate(2);
+      await Promise.resolve();
+    });
+
+    const engine = state.engines[0];
+    engine.setPlaybackRate.mockClear();
+
+    await act(async () => {
+      state.engines[0].onEndedCallback?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(engine.setPlaybackRate).toHaveBeenCalledWith(2);
+    expect(engine.setPlaybackRate).not.toHaveBeenCalledWith(1);
   });
 
   it('starts a new session when replaying the same book after it finished', async () => {

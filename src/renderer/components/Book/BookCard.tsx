@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
 import { useAuth } from '../../context/AuthContext';
-import { usePlayer } from '../../context/PlayerContext';
+import { usePlayerPlayback } from '../../context/PlayerContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatDuration } from '../../utils/formatTime';
 
@@ -15,7 +15,7 @@ interface BookCardProps {
 export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { playBook, togglePlay, currentBook, isPlaying, sessionId } = usePlayer();
+  const { playBook, togglePlay, currentBook, isPlaying, sessionId } = usePlayerPlayback();
   const theme = useTheme();
   const isGrimoire = theme.fonts.family.includes('Georgia');
   const coverUrl = client?.getItemCoverUrl(book.id, 200);
@@ -42,7 +42,6 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
   };
 
   // Grimoire-specific decorative elements
-  const borderColor = isGrimoire ? theme.colors.accent : theme.colors.border;
   const cardBg = isGrimoire ? theme.colors.bgSurface : theme.colors.bgCard;
 
   const cardStyle: CSSProperties = {
@@ -54,6 +53,8 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
     fontFamily: theme.fonts.family,
     boxShadow: isGrimoire ? '0 2px 8px rgba(0,0,0,0.3)' : undefined,
     border: isGrimoire ? `1px solid ${theme.colors.border}` : undefined,
+    contentVisibility: 'auto' as CSSProperties['contentVisibility'],
+    containIntrinsicSize: '1px 320px',
   };
 
   const coverContainerStyle: CSSProperties = {
@@ -119,7 +120,7 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
       {/* Cover */}
       <div style={coverContainerStyle}>
         {coverUrl ? (
-          <img src={coverUrl} alt={book.name} style={coverImageStyle} />
+          <img src={coverUrl} alt={book.name} loading="lazy" decoding="async" style={coverImageStyle} />
         ) : (
           <div style={coverFallbackStyle}>📚</div>
         )}

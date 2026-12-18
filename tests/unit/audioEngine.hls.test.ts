@@ -43,12 +43,12 @@ describe('AudioEngine HLS authorization', () => {
     vi.clearAllTimers();
   });
 
-  it('sends Authorization: Bearer for HLS manifest and segment requests without putting the token in URLs', () => {
+  it('sends Authorization: Bearer for HLS manifest and segment requests without putting the token in URLs', async () => {
     const engine = new AudioEngine();
     const manifestUrl = 'http://abs.test/hls/book-1/index.m3u8';
     const segmentUrl = 'http://abs.test/hls/book-1/segment-1.ts';
 
-    engine.loadStream(manifestUrl, 'secret-token');
+    await engine.loadStream(manifestUrl, 'secret-token');
 
     expect(hlsState.configs).toHaveLength(1);
     const config = hlsState.configs[0];
@@ -72,11 +72,11 @@ describe('AudioEngine HLS authorization', () => {
     expect(hlsState.loadSource.mock.calls[0][0]).not.toContain('token=');
   });
 
-  it('does not set an Authorization header when no token is provided', () => {
+  it('does not set an Authorization header when no token is provided', async () => {
     const engine = new AudioEngine();
     const manifestUrl = 'http://abs.test/hls/book-1/index.m3u8';
 
-    engine.loadStream(manifestUrl);
+    await engine.loadStream(manifestUrl);
 
     expect(hlsState.configs).toHaveLength(1);
     const config = hlsState.configs[0];

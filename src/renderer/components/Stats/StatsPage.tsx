@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
@@ -7,112 +7,27 @@ import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
 import type { ListeningSession } from '../../services/absClient';
 
+import { MonthChart } from './MonthChart';
+import { HeatmapGrid } from './HeatmapGrid';
+import {
+  BAR_CHART_STYLE,
+  BAR_WRAP_STYLE,
+  CARDS_ROW_STYLE,
+  HEADER_STYLE,
+  PAGE_STYLE,
+  SECTION_TITLE_STYLE,
+  TABS_STYLE,
+} from './statsStyles';
+import {
+  deterministicShuffle,
+  formatHoursMin,
+  formatMinutes,
+  formatRelativeTime,
+  hashString,
+  isInPeriod,
+} from './statsUtils';
+
 type Tab = 'week' | 'month' | 'year';
-
-function formatMinutes(seconds: number): string {
-  const m = Math.round(seconds / 60);
-  return `${m}`;
-}
-
-function formatHoursMin(seconds: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (h > 0) return `${h}${t('time.hour')} ${m}${t('time.minute')}`;
-  return `${m}${t('time.minute')}`;
-}
-
-function formatRelativeTime(timestamp: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
-  const now = Date.now();
-  const diff = now - timestamp;
-  const minutes = Math.floor(diff / 60000);
-  const hours = Math.floor(diff / 3600000);
-  const days = Math.floor(diff / 86400000);
-
-  if (minutes < 1) return t('stats.justNow');
-  if (minutes < 60) return t('stats.minutesAgo', { count: minutes });
-  if (hours < 24) return t('stats.hoursAgo', { count: hours });
-  if (days === 1) return t('stats.yesterday');
-  return t('stats.daysAgo', { count: days });
-}
-
-function isSameDay(d1: Date, d2: Date): boolean {
-  return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
-}
-
-function isInPeriod(timestamp: number, startDate: Date, endDate: Date): boolean {
-  const d = new Date(timestamp);
-  return d >= startDate && d <= endDate;
-}
-
-function hashString(value: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function deterministicShuffle<T>(items: T[], seed: number): T[] {
-  const result = [...items];
-  let state = seed || 1;
-  const next = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 0x100000000;
-  };
-
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-
-  return result;
-}
-
-const PAGE_STYLE: CSSProperties = {
-  padding: '24px 32px',
-  paddingBottom: 40,
-};
-
-const HEADER_STYLE: CSSProperties = {
-  marginBottom: 24,
-};
-
-const SECTION_TITLE_STYLE: CSSProperties = {
-  fontSize: 18,
-  fontWeight: 600,
-  margin: '24px 0 12px 0',
-};
-
-const TABS_STYLE: CSSProperties = {
-  display: 'flex',
-  gap: 8,
-};
-
-const CARDS_ROW_STYLE: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-  gap: 16,
-  marginBottom: 24,
-};
-
-const BAR_CHART_STYLE: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-end',
-  gap: 8,
-  height: 160,
-  padding: '16px 0',
-};
-
-const BAR_WRAP_STYLE: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 4,
-  height: '100%',
-  justifyContent: 'flex-end',
-};
 
 interface StatsPageProps {
   onBookClick?: (book: LibraryItem) => void;
@@ -261,7 +176,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
     const today = new Date().toISOString().slice(0, 10);
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     if (dayKeys[0] !== today && dayKeys[0] !== yesterday) return 0;
-    let check = new Date(dayKeys[0]);
+    const check = new Date(dayKeys[0]);
     for (const key of dayKeys) {
       const expected = check.toISOString().slice(0, 10);
       if (key === expected) {
@@ -507,6 +422,8 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
               <img
                 src={coverUrl}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 style={{
                   width: 40,
                   height: 40,
@@ -684,6 +601,8 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
                         key={`${r}-${cIdx}`}
                         src={client.getItemCoverUrl(itemId, 200)}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         onError={() => markCoverFailed(itemId)}
                         style={{ width: 320, height: 320, borderRadius: theme.radius.sm, objectFit: 'cover', flexShrink: 0, background: theme.colors.bgHover }}
                       />
@@ -740,256 +659,6 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
           {renderSessions(yearSessions)}
         </>
       )}
-    </div>
-  );
-}
-
-function MonthChart({ days }: { days: Record<string, number> }) {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const theme = useTheme();
-
-  const chartData: { day: number; seconds: number }[] = [];
-  let maxSeconds = 0;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const seconds = days[key] || 0;
-    chartData.push({ day: d, seconds });
-    if (seconds > maxSeconds) maxSeconds = seconds;
-  }
-
-  if (maxSeconds === 0) maxSeconds = 1;
-
-  return (
-    <div style={{ background: theme.colors.bgSurface, borderRadius: theme.radius.lg, padding: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120 }}>
-        {chartData.map((d) => {
-          const heightPct = (d.seconds / maxSeconds) * 100;
-          return (
-            <div
-              key={d.day}
-              style={{
-                flex: 1,
-                height: Math.max(heightPct, 2),
-                backgroundColor: d.seconds > 0 ? theme.colors.accent : theme.colors.borderLight,
-                borderRadius: 2,
-                minHeight: 2,
-              }}
-            />
-          );
-        })}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-        <span style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textFaint }}>1</span>
-        <span style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textFaint }}>{daysInMonth}</span>
-      </div>
-    </div>
-  );
-}
-
-interface HeatmapDay {
-  date: string;
-  seconds: number;
-  level: number;
-}
-
-function parseDateStr(s: string): { year: number; month: number; day: number; dow: number } {
-  const [y, m, d] = s.split('-').map(Number);
-  const dow = new Date(y, m - 1, d).getDay();
-  return { year: y, month: m - 1, day: d, dow };
-}
-
-function HeatmapGrid({ data, activeDays, t }: { data: HeatmapDay[]; activeDays: number; t: (key: string, opts?: Record<string, unknown>) => string }) {
-  const theme = useTheme();
-  const levelColors = [theme.colors.bgHover, '#0d3320', '#145230', theme.colors.accent, '#2aff8a'];
-  const MONTH_NAMES = [t('calendar.month0'), t('calendar.month1'), t('calendar.month2'), t('calendar.month3'), t('calendar.month4'), t('calendar.month5'), t('calendar.month6'), t('calendar.month7'), t('calendar.month8'), t('calendar.month9'), t('calendar.month10'), t('calendar.month11')];
-  const DOW_LABELS = [t('calendar.day1'), t('calendar.day2'), t('calendar.day3'), t('calendar.day4'), t('calendar.day5'), t('calendar.day6'), t('calendar.day0')];
-  const SHOWN = new Set([0, 6]);
-  const CELL = 13;
-  const GAP = 2;
-
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const userScrolledRef = useRef(false);
-  const lastAutoScrollAtRef = useRef(0);
-  const lastAutoScrollLeftRef = useRef(0);
-
-  // Detect year from the most common year in first 7 entries
-  const yearCounts = new Map<number, number>();
-  for (const d of data.slice(0, 14)) {
-    if (d.date) {
-      const y = parseInt(d.date.split('-')[0]);
-      yearCounts.set(y, (yearCounts.get(y) || 0) + 1);
-    }
-  }
-  let year = new Date().getFullYear();
-  let maxCount = 0;
-  for (const [y, c] of yearCounts) {
-    if (c > maxCount) { maxCount = c; year = y; }
-  }
-
-  // Find Jan 1 of the target year
-  const jan1Idx = data.findIndex((d) => {
-    if (!d.date) return false;
-    const [y, m, day] = d.date.split('-').map(Number);
-    return y === year && m === 1 && day === 1;
-  });
-
-  const jan1Dow = jan1Idx >= 0 ? parseDateStr(data[jan1Idx].date).dow : 1;
-  const padCount = jan1Dow === 0 ? 6 : jan1Dow - 1;
-
-  // Build weeks: include padding days before Jan 1, then all year days
-  const weeks: HeatmapDay[][] = [];
-  let currentWeek: HeatmapDay[] = [];
-
-  // Add empty padding cells for days before Jan 1
-  for (let i = 0; i < padCount; i++) {
-    currentWeek.push({ date: '', seconds: 0, level: -1 });
-  }
-
-  // Start from the data entry that includes padding (days before Jan 1)
-  const dataStart = Math.max(0, jan1Idx - padCount);
-
-  for (let i = dataStart; i < data.length; i++) {
-    const day = data[i];
-    // Skip days from previous year beyond padding
-    if (day.date) {
-      const [y] = day.date.split('-').map(Number);
-      if (y < year && currentWeek.length >= padCount) continue;
-    }
-    currentWeek.push(day);
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek);
-      currentWeek = [];
-    }
-  }
-  if (currentWeek.length > 0) {
-    weeks.push(currentWeek);
-  }
-
-  // Month labels: use first real day of each week, skip prev year weeks
-  const monthLabelByWeek: string[] = new Array(weeks.length).fill('');
-  let lastMonth = -1;
-
-  weeks.forEach((w, wi) => {
-    const firstReal = w.find((d) => d.date);
-    if (!firstReal) return;
-    const pd = parseDateStr(firstReal.date);
-    if (pd.year !== year) return;
-    if (pd.month !== lastMonth) {
-      monthLabelByWeek[wi] = MONTH_NAMES[pd.month];
-      lastMonth = pd.month;
-    }
-  });
-
-  const scrollToCurrentWeek = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el || userScrolledRef.current) return;
-
-    const today = new Date();
-    const dayIndex = Math.floor(
-      (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(year, 0, 1)) / 86400000
-    );
-    const currentWeek = Math.max(
-      0,
-      Math.min(weeks.length - 1, Math.floor((padCount + dayIndex) / 7))
-    );
-    const weekWidth = CELL + GAP;
-    const target = currentWeek * weekWidth + CELL / 2 - el.clientWidth / 2;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-
-    el.scrollLeft = Math.max(0, Math.min(maxScroll, target));
-    lastAutoScrollAtRef.current = Date.now();
-    lastAutoScrollLeftRef.current = el.scrollLeft;
-  }, [year, padCount, weeks.length]);
-
-  useLayoutEffect(() => {
-    scrollToCurrentWeek();
-  }, [scrollToCurrentWeek]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const onResize = () => {
-      if (!userScrolledRef.current) scrollToCurrentWeek();
-    };
-
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
-    observer?.observe(el);
-    window.addEventListener('resize', onResize);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', onResize);
-    };
-  }, [scrollToCurrentWeek]);
-
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    // Ignore the scroll event triggered by our own auto-scroll.
-    if (Date.now() - lastAutoScrollAtRef.current < 200) return;
-    if (Math.abs(el.scrollLeft - lastAutoScrollLeftRef.current) > 2) {
-      userScrolledRef.current = true;
-    }
-  };
-
-  if (data.length === 0) return null;
-
-  return (
-    <div>
-      <div style={{ fontSize: 12, color: theme.colors.textMuted, marginBottom: 8 }}>
-        {t('stats.listeningDays', { count: activeDays })}
-      </div>
-
-      <div style={{ display: 'flex' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: GAP, width: 28, flexShrink: 0 }}>
-          <div style={{ height: 14 }} />
-          {DOW_LABELS.map((label, i) => (
-            <div key={i} style={{ height: CELL, fontSize: 9, color: SHOWN.has(i) ? theme.colors.textMuted : 'transparent', lineHeight: `${CELL}px` }}>
-              {label}
-            </div>
-          ))}
-        </div>
-
-        <div ref={scrollRef} onScroll={handleScroll} style={{ overflowX: 'auto', flex: 1 }}>
-          <div style={{ display: 'flex', gap: GAP, marginBottom: 2 }}>
-            {monthLabelByWeek.map((label, i) => (
-              <div key={i} style={{ width: CELL, fontSize: 9, color: theme.colors.textFaint, flexShrink: 0 }}>
-                {label}
-              </div>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', gap: GAP }}>
-            {weeks.map((w, wi) => (
-              <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: GAP }}>
-                {w.map((day, di) => (
-                  <div
-                    key={di}
-                    style={{
-                      width: CELL,
-                      height: CELL,
-                      borderRadius: 2,
-                      backgroundColor: day.level < 0 ? 'transparent' : levelColors[day.level],
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: GAP, marginLeft: 8, flexShrink: 0 }}>
-          <span style={{ fontSize: 9, color: theme.colors.textFaint, marginRight: 2 }}>{t('stats.less')}</span>
-          {levelColors.map((color, i) => (
-            <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2, backgroundColor: color }} />
-          ))}
-          <span style={{ fontSize: 9, color: theme.colors.textFaint, marginLeft: 2 }}>{t('stats.more')}</span>
-        </div>
-      </div>
     </div>
   );
 }

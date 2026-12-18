@@ -5,12 +5,13 @@ import type { ListeningStats } from '../../src/renderer/services/absClient';
 
 const state = vi.hoisted(() => ({
   client: null as any,
+  isAuthenticated: true,
 }));
 
 vi.mock('../../src/renderer/context/AuthContext', () => ({
   useAuth: () => ({
     client: state.client,
-    isAuthenticated: true,
+    isAuthenticated: state.isAuthenticated,
     isLoading: false,
   }),
 }));
@@ -36,7 +37,7 @@ function Harness() {
 }
 
 function renderStats() {
-  render(
+  return render(
     <StatsProvider>
       <Harness />
     </StatsProvider>
@@ -49,6 +50,7 @@ function getStats(): StatsApi {
 
 describe('StatsContext error handling', () => {
   beforeEach(() => {
+    state.isAuthenticated = true;
     state.client = {
       getListeningStats: vi.fn(),
     };
@@ -79,5 +81,38 @@ describe('StatsContext error handling', () => {
     expect(getStats().stats).toEqual(stats);
     expect(getStats().error).toBeNull();
     expect(client.getListeningStats).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a statistics response that arrives after logout', async () => {
+    let resolveStats!: (value: ListeningStats) => void;
+    const request = new Promise<ListeningStats>((resolve) => {
+      resolveStats = resolve;
+    });
+    const client = {
+      getListeningStats: vi.fn(() => request),
+    };
+    state.client = client;
+    const { rerender } = renderStats();
+
+    await waitFor(() => {
+      expect(client.getListeningStats).toHaveBeenCalled();
+    });
+    expect(client.getListeningStats).toHaveBeenCalledWith(expect.anything());
+
+    state.isAuthenticated = false;
+    rerender(
+      <StatsProvider>
+        <Harness />
+      </StatsProvider>
+    );
+    resolveStats(stats);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(getStats().stats).toBeNull();
+    expect(getStats().loading).toBe(false);
   });
 });

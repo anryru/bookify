@@ -23,6 +23,9 @@ export class LyricsSyncerRequestError extends Error {
   }
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const RESULT_REQUEST_TIMEOUT_MS = 60000;
+
 export class LyricsSyncerClient {
   private readonly baseUrl: string;
   private readonly apiKey: string;
@@ -38,8 +41,14 @@ export class LyricsSyncerClient {
     return `${this.baseUrl}${path}`;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS
+  ): Promise<T> {
     let response: Response;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       response = await this.fetchImpl(this.url(path), {
@@ -49,10 +58,16 @@ export class LyricsSyncerClient {
           'Content-Type': 'application/json',
           ...(init.headers as Record<string, string> | undefined),
         },
+        signal: controller.signal,
       });
     } catch (error) {
+      if (controller.signal.aborted) {
+        throw new LyricsSyncerRequestError(`Lyrics syncer request timed out after ${timeoutMs}ms`, 0);
+      }
       const message = error instanceof Error ? error.message : String(error);
       throw new LyricsSyncerRequestError(`Lyrics syncer request failed: ${message}`, 0);
+    } finally {
+      clearTimeout(timeoutId);
     }
 
     if (!response.ok) {
@@ -97,8 +112,13 @@ export class LyricsSyncerClient {
   }
 
   async testConnection(): Promise<LyricsSyncerTestResult> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), DEFAULT_REQUEST_TIMEOUT_MS);
     try {
-      const response = await this.fetchImpl(this.url('/health'), { method: 'GET' });
+      const response = await this.fetchImpl(this.url('/health'), {
+        method: 'GET',
+        signal: controller.signal,
+      });
       if (!response.ok) {
         return { ok: false, error: `HTTP ${response.status}` };
       }
@@ -111,8 +131,12 @@ export class LyricsSyncerClient {
     } catch (error) {
       return {
         ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: controller.signal.aborted
+          ? `Lyrics syncer request timed out after ${DEFAULT_REQUEST_TIMEOUT_MS}ms`
+          : (error instanceof Error ? error.message : String(error)),
       };
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -140,7 +164,9 @@ export class LyricsSyncerClient {
 
   async getResult(jobId: string): Promise<BookLyricsData> {
     return this.request<BookLyricsData>(
-      `/v1/jobs/${encodeURIComponent(jobId)}/result`
+      `/v1/jobs/${encodeURIComponent(jobId)}/result`,
+      {},
+      RESULT_REQUEST_TIMEOUT_MS
     );
   }
 

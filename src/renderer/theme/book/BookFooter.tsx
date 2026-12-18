@@ -6,8 +6,6 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
 import { getBookAuthor, getBookTitle } from '../../utils/bookInfo';
-import type { PlaybackRate } from '../../context/PlayerContext';
-
 export function BookFooter() {
   const { t } = useTranslation();
   const { client } = useAuth();

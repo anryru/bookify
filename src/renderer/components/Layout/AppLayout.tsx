@@ -66,7 +66,7 @@ export default function AppLayout({ activeView, onNavigate, children, playerBar,
           fontFamily: theme.fonts.family,
           display: 'flex', flexDirection: 'column',
         }}>
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          <div data-book-scroll="true" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
             {children}
           </div>
         </main>

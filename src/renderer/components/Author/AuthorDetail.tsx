@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePlayer } from '../../context/PlayerContext';
+import { usePlayerPlayback } from '../../context/PlayerContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
@@ -17,7 +17,7 @@ function AuthorAvatar({ author, size }: { author: Author; size: number }) {
 
   if (imageUrl && !imgError) {
     return (
-      <img src={imageUrl} alt={author.name} style={{
+      <img src={imageUrl} alt={author.name} loading="lazy" decoding="async" style={{
         width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, backgroundColor: theme.colors.bgHover,
       }} onError={() => setImgError(true)} />
     );
@@ -42,7 +42,7 @@ interface AuthorDetailProps {
 
 export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps) {
   const { t } = useTranslation();
-  const { playQueue, pause, currentBook, isPlaying } = usePlayer();
+  const { playQueue, pause, currentBook, isPlaying } = usePlayerPlayback();
   const { books } = useLibrary();
   const { client, user } = useAuth();
   const theme = useTheme();

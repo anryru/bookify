@@ -34,7 +34,7 @@ export function SeriesCover({ books, size = 160 }: SeriesCoverProps) {
   if (covers.length === 1) {
     return (
       <div style={{ ...BASE_STYLE, width: size, height: size * 1.5 }}>
-        <img src={covers[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <img src={covers[0]} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       </div>
     );
   }
@@ -47,12 +47,12 @@ export function SeriesCover({ books, size = 160 }: SeriesCoverProps) {
   return (
     <div style={{ ...BASE_STYLE, width: size, height: bookHeight, display: 'flex' }}>
       <div style={{ width: mainWidth, height: bookHeight, flexShrink: 0 }}>
-        <img src={covers[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <img src={covers[0]} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       </div>
       <div style={{ width: stackWidth, height: bookHeight, display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 2 }}>
         {covers.slice(1).map((cover) => (
           <div key={cover} style={{ width: '100%', height: stackBookHeight, flexShrink: 0, position: 'relative' }}>
-            <img src={cover} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 2 }} />
+            <img src={cover} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 2 }} />
             <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.15)', borderRadius: 2 }} />
           </div>
         ))}

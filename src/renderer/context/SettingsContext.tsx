@@ -51,14 +51,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback(
     (partial: Partial<AppSettings>) => {
-      setSettings((prev) => {
-        const next = { ...prev, ...partial };
-        window.api.settings.set(partial).catch(() => {});
-        if (partial.language && partial.language !== prev.language) {
-          i18n.changeLanguage(partial.language).catch(() => {});
-        }
-        return next;
-      });
+      setSettings((prev) => ({ ...prev, ...partial }));
+      window.api.settings.set(partial).catch(() => {});
+      if (partial.language) {
+        i18n.changeLanguage(partial.language).catch(() => {});
+      }
     },
     []
   );

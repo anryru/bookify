@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LyricsSyncerRequestError } from '../../src/main/lyricsSyncerClient';
 import { LyricsSyncerService } from '../../src/main/lyricsSyncerService';
 
 const job = (overrides: Record<string, unknown> = {}) => ({
@@ -207,6 +208,58 @@ describe('LyricsSyncerService', () => {
       expect.objectContaining({
         status: 'failed',
         error: { code: 'NO_EPUB', message: 'The item has no EPUB' },
+      })
+    );
+    service.dispose();
+  });
+
+  it('retries transient polling failures without losing the active job', async () => {
+    const { service, client, getPersistedJobs } = setup();
+    client.createJob.mockResolvedValue({
+      jobId: 'job-1',
+      libraryItemId: 'book-1',
+      status: 'queued',
+      deduplicated: false,
+    });
+    client.getJob
+      .mockRejectedValueOnce(new LyricsSyncerRequestError('network timeout', 0))
+      .mockResolvedValue(job({ status: 'queued' }));
+
+    await service.startGeneration('book-1');
+    await vi.advanceTimersByTimeAsync(1000);
+    await flush();
+
+    expect(client.getJob).toHaveBeenCalledTimes(1);
+    expect(getPersistedJobs()).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+
+    expect(client.getJob).toHaveBeenCalledTimes(2);
+    expect(getPersistedJobs()).toHaveLength(1);
+    service.dispose();
+  });
+
+  it('fails a job on a permanent polling error', async () => {
+    const { service, client, getPersistedJobs, emitUpdate } = setup();
+    client.createJob.mockResolvedValue({
+      jobId: 'job-1',
+      libraryItemId: 'book-1',
+      status: 'queued',
+      deduplicated: false,
+    });
+    client.getJob.mockRejectedValue(new LyricsSyncerRequestError('unauthorized', 401));
+
+    await service.startGeneration('book-1');
+    await vi.advanceTimersByTimeAsync(1000);
+    await flush();
+
+    expect(getPersistedJobs()).toEqual([]);
+    expect(emitUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        libraryItemId: 'book-1',
+        jobId: 'job-1',
+        status: 'failed',
       })
     );
     service.dispose();

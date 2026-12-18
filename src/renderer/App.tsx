@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { PlayerProvider, usePlayer } from './context/PlayerContext';
+import { PlayerProvider } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import AppLayout from './components/Layout/AppLayout';
-import { GrimoireLayout } from './theme/book/GrimoireLayout';
 import { BookFooter } from './theme/book/BookFooter';
 import { PlayerBar } from './components/Player/PlayerBar';
 import { HomePage } from './components/Home/HomePage';
@@ -19,21 +18,30 @@ import { AuthorsPage } from './components/Author/AuthorsPage';
 import { AuthorDetail } from './components/Author/AuthorDetail';
 import { NarratorsPage } from './components/Narrator/NarratorsPage';
 import { NarratorDetail } from './components/Narrator/NarratorDetail';
-import { SearchPage } from './components/Search/SearchPage';
-import { StatsPage } from './components/Stats/StatsPage';
 import { StatsProvider } from './context/StatsContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
-import { SettingsPage } from './components/Settings/SettingsPage';
 import { ThemeProvider, type ThemeMode } from './theme/ThemeContext';
 import './i18n';
 import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
 
+const GrimoireLayout = lazy(() => import('./theme/book/GrimoireLayout').then((module) => ({
+  default: module.GrimoireLayout,
+})));
+const SearchPage = lazy(() => import('./components/Search/SearchPage').then((module) => ({
+  default: module.SearchPage,
+})));
+const StatsPage = lazy(() => import('./components/Stats/StatsPage').then((module) => ({
+  default: module.StatsPage,
+})));
+const SettingsPage = lazy(() => import('./components/Settings/SettingsPage').then((module) => ({
+  default: module.SettingsPage,
+})));
+
 function AppContent() {
-  const { isAuthenticated, isLoading, client } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const {
     books,
     inProgress,
-    refreshBookmarks,
     series: librarySeries,
     error: libraryError,
     refresh: refreshLibrary,
@@ -42,7 +50,6 @@ function AppContent() {
     loadMoreBooks,
   } = useLibrary();
   const { settings } = useSettings();
-  const player = usePlayer();
   const { t } = useTranslation();
   const [activeView, setActiveView] = useState('home');
   const [selectedBook, setSelectedBook] = useState<LibraryItem | null>(null);
@@ -226,7 +233,7 @@ function AppContent() {
   const themeMode: ThemeMode = settings.theme ?? 'dark';
 
   const content = (
-    <>
+    <Suspense fallback={<div style={{ padding: 40, color: 'var(--theme-text-muted, #aaa)', textAlign: 'center' }}>{t('common.loading')}</div>}>
       {libraryError && (
         <div
           role="alert"
@@ -261,15 +268,17 @@ function AppContent() {
         </div>
       )}
       {renderContent()}
-    </>
+    </Suspense>
   );
 
   return (
     <ThemeProvider design={settings.design} themeMode={themeMode}>
       {isGrimoire ? (
-        <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
-          {content}
-        </GrimoireLayout>
+        <Suspense fallback={null}>
+          <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
+            {content}
+          </GrimoireLayout>
+        </Suspense>
       ) : (
         <AppLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>
           {content}
@@ -283,7 +292,7 @@ function GlobalDragDropGuard() {
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {
       e.preventDefault();
-      e.dataTransfer && (e.dataTransfer.dropEffect = 'copy');
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     };
     const onDrop = (e: DragEvent) => {
       // Only prevent default if files are present — lets the event reach inner elements

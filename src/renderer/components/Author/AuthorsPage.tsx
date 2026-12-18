@@ -22,7 +22,7 @@ function AuthorCard({ author, bookCount, onClick }: { author: Author; bookCount:
       onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.03)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}>
       {imageUrl && !imgError ? (
-        <img src={imageUrl} alt={author.name} style={{
+        <img src={imageUrl} alt={author.name} loading="lazy" decoding="async" style={{
           width: 120, height: 120, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 12px auto',
           display: 'block', backgroundColor: theme.colors.bgHover,
         }} onError={() => setImgError(true)} />

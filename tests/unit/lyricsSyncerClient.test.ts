@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LyricsSyncerClient } from '../../src/main/lyricsSyncerClient';
+import { LyricsSyncerClient, LyricsSyncerRequestError } from '../../src/main/lyricsSyncerClient';
 
 function mockResponse(body: unknown, status = 200) {
   return {
@@ -33,6 +33,7 @@ function createClient(fetchMock: ReturnType<typeof vi.fn>) {
 
 describe('LyricsSyncerClient', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -147,5 +148,26 @@ describe('LyricsSyncerClient', () => {
     expect(error).toBeInstanceOf(Error);
     expect(String(error.message)).toMatch(/401|UNAUTHORIZED|unauthorized/i);
     expect(String(error.message)).not.toContain('syncer-secret');
+  });
+
+  it('times out a hanging request and exposes it as a retryable request error', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => (
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })
+    ));
+    const client = createClient(fetchMock);
+
+    const result = client.getJob('job-1').catch((error) => error);
+    await vi.advanceTimersByTimeAsync(15000);
+    const error = await result;
+
+    expect(error).toBeInstanceOf(LyricsSyncerRequestError);
+    expect(error.status).toBe(0);
+    expect(String(error.message)).toMatch(/timed out/i);
+    vi.useRealTimers();
   });
 });

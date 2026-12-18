@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -6,8 +6,12 @@ import { usePlayer } from '../../context/PlayerContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime, formatDuration, formatSize } from '../../utils/formatTime';
-import type { LibraryItem, AudioBookmark, Chapter } from '../../types/abs';
-import { EpubReader } from '../Reader/EpubReader';
+import type { LibraryItem, Chapter } from '../../types/abs';
+import { useBookmarkSync } from '../../hooks/useBookmarkSync';
+
+const EpubReader = lazy(() => import('../Reader/EpubReader').then((module) => ({
+  default: module.EpubReader,
+})));
 
 interface BookDetailProps {
   book: LibraryItem;
@@ -37,11 +41,7 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
 
   const bookmarks = allBookmarks[book.id] ?? [];
 
-  useEffect(() => {
-    if (activeTab !== 'bookmarks') return;
-    const id = setInterval(refreshBookmarks, 2000);
-    return () => clearInterval(id);
-  }, [activeTab, refreshBookmarks]);
+  useBookmarkSync(activeTab === 'bookmarks');
 
   useEffect(() => {
     if (!client) {
@@ -178,7 +178,9 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
           ✕
         </button>
         <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '32px 36px' }}>
-          <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
+          <Suspense fallback={<div style={{ color: theme.colors.textMuted }}>{t('common.loading')}</div>}>
+            <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
+          </Suspense>
         </div>
       </div>,
       document.body,

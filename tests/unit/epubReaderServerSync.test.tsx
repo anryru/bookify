@@ -188,6 +188,11 @@ describe('EPUB server progress synchronization', () => {
   });
 
   it('saves the current section, CFI and percentage to the server', async () => {
+    localStorage.setItem(
+      'bookify_epub_progress_book-1',
+      JSON.stringify({ section: 1, scrollTop: 0, updatedAt: 0 })
+    );
+
     render(<EpubReader itemId="book-1" />);
 
     await screen.findByTitle('E-book Reader');

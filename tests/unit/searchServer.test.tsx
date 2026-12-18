@@ -16,16 +16,20 @@ vi.mock('../../src/renderer/context/LibraryContext', () => ({
   useLibrary: () => state.library,
 }));
 
-vi.mock('../../src/renderer/context/PlayerContext', () => ({
-  usePlayer: () => ({
+vi.mock('../../src/renderer/context/PlayerContext', () => {
+  const player = {
     currentBook: null,
     isPlaying: false,
     sessionId: null,
     playBook: vi.fn(),
     togglePlay: vi.fn(),
-  }),
-  PLAYBACK_RATES: [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2],
-}));
+  };
+  return {
+    usePlayer: () => player,
+    usePlayerPlayback: () => player,
+    PLAYBACK_RATES: [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2],
+  };
+});
 
 vi.mock('../../src/renderer/context/SettingsContext', () => ({
   useSettings: () => ({

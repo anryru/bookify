@@ -86,8 +86,21 @@ export class ABSClient {
       ...(options.headers as Record<string, string> | undefined),
     };
 
+    const externalSignal = options.signal ?? undefined;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal?.aborted) {
+      controller.abort();
+    } else {
+      externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
 
     try {
       const response = await fetch(url, {
@@ -134,12 +147,18 @@ export class ABSClient {
         throw new Error(`Invalid JSON response from ${path}`);
       }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new Error(`Request timeout after ${timeoutMs}ms: ${path}`);
+      if (controller.signal.aborted) {
+        if (externalSignal?.aborted) {
+          throw new Error('Request cancelled', { cause: err });
+        }
+        if (timedOut || (err instanceof DOMException && err.name === 'AbortError')) {
+          throw new Error(`Request timeout after ${timeoutMs}ms: ${path}`, { cause: err });
+        }
       }
       throw err;
     } finally {
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     }
   }
 
@@ -177,18 +196,33 @@ export class ABSClient {
     return this.request<{ user: User }>('/api/authorize', { method: 'POST' });
   }
 
-  async getMe(): Promise<User> {
-    return this.request<User>('/api/me');
+  async getMe(signal?: AbortSignal): Promise<User> {
+    return this.request<User>('/api/me', { signal });
   }
 
-  async getLibraries(): Promise<Library[]> {
-    const res = await this.request<{ libraries: Library[] }>('/api/libraries');
+  async getBookmarks(signal?: AbortSignal): Promise<AudioBookmark[]> {
+    try {
+      const res = await this.request<{ bookmarks: AudioBookmark[] }>('/api/me/bookmarks', { signal });
+      return res.bookmarks;
+    } catch (error) {
+      // Older Audiobookshelf versions do not expose a bookmark-only endpoint.
+      if (error instanceof Error && error.message.startsWith('HTTP 404')) {
+        const me = await this.getMe(signal);
+        return me.bookmarks;
+      }
+      throw error;
+    }
+  }
+
+  async getLibraries(signal?: AbortSignal): Promise<Library[]> {
+    const res = await this.request<{ libraries: Library[] }>('/api/libraries', { signal });
     return res.libraries;
   }
 
   async getLibraryItems(
     libraryId: string,
-    options?: { limit?: number; offset?: number; filter?: string }
+    options?: { limit?: number; offset?: number; filter?: string },
+    signal?: AbortSignal
   ): Promise<{ items: LibraryItem[]; total: number }> {
     const limit = options?.limit ?? 1000;
     const params = new URLSearchParams();
@@ -202,26 +236,29 @@ export class ABSClient {
     }
     const query = params.toString();
     const res = await this.request<{ results: LibraryItem[]; total?: number }>(
-      `/api/libraries/${libraryId}/items${query ? '?' + query : '?limit=1000'}`
+      `/api/libraries/${libraryId}/items${query ? '?' + query : '?limit=1000'}`,
+      { signal }
     );
     return { items: res.results, total: res.total ?? res.results.length };
   }
 
-  async getItem(itemId: string): Promise<LibraryItem> {
-    return this.request<LibraryItem>(`/api/items/${itemId}`);
+  async getItem(itemId: string, signal?: AbortSignal): Promise<LibraryItem> {
+    return this.request<LibraryItem>(`/api/items/${itemId}`, { signal });
   }
 
   async searchLibrary(
     libraryId: string,
     query: string,
-    limit = 100
+    limit = 100,
+    signal?: AbortSignal
   ): Promise<LibrarySearchResults> {
     const params = new URLSearchParams({
       q: query,
       limit: String(limit),
     });
     return this.request<LibrarySearchResults>(
-      `/api/libraries/${libraryId}/search?${params.toString()}`
+      `/api/libraries/${libraryId}/search?${params.toString()}`,
+      { signal }
     );
   }
 
@@ -297,10 +334,11 @@ export class ABSClient {
     });
   }
 
-  async getProgress(libraryItemId: string): Promise<MediaProgress | null> {
+  async getProgress(libraryItemId: string, signal?: AbortSignal): Promise<MediaProgress | null> {
     try {
       return await this.request<MediaProgress>(
-        `/api/me/progress/${libraryItemId}`
+        `/api/me/progress/${libraryItemId}`,
+        { signal }
       );
     } catch (error) {
       if (error instanceof Error && error.message.startsWith('HTTP 404')) {
@@ -310,9 +348,10 @@ export class ABSClient {
     }
   }
 
-  async getInProgressItems(limit = 25): Promise<LibraryItem[]> {
+  async getInProgressItems(limit = 25, signal?: AbortSignal): Promise<LibraryItem[]> {
     const res = await this.request<{ libraryItems: LibraryItem[] }>(
-      `/api/me/items-in-progress?limit=${limit}`
+      `/api/me/items-in-progress?limit=${limit}`,
+      { signal }
     );
     return res.libraryItems;
   }
@@ -340,24 +379,26 @@ export class ABSClient {
     });
   }
 
-  async getSeries(libraryId: string): Promise<Series[]> {
+  async getSeries(libraryId: string, signal?: AbortSignal): Promise<Series[]> {
     const res = await this.request<{ results: Series[] }>(
-      `/api/libraries/${libraryId}/series?limit=1000`
+      `/api/libraries/${libraryId}/series?limit=1000`,
+      { signal }
     );
     return res.results;
   }
 
-  async getCollections(libraryId?: string): Promise<Collection[]> {
+  async getCollections(libraryId?: string, signal?: AbortSignal): Promise<Collection[]> {
     const path = libraryId
       ? `/api/libraries/${libraryId}/collections?limit=1000`
       : '/api/collections?limit=1000';
-    const res = await this.request<{ results: Collection[] }>(path);
+    const res = await this.request<{ results: Collection[] }>(path, { signal });
     return res.results;
   }
 
-  async getAuthors(libraryId: string): Promise<Author[]> {
+  async getAuthors(libraryId: string, signal?: AbortSignal): Promise<Author[]> {
     const res = await this.request<{ authors: Author[] }>(
-      `/api/libraries/${libraryId}/authors`
+      `/api/libraries/${libraryId}/authors`,
+      { signal }
     );
     return res.authors.map((author) => (
       author.libraryId ? author : { ...author, libraryId }
@@ -373,9 +414,10 @@ export class ABSClient {
     );
   }
 
-  async getNarrators(libraryId: string): Promise<Narrator[]> {
+  async getNarrators(libraryId: string, signal?: AbortSignal): Promise<Narrator[]> {
     const res = await this.request<{ narrators: Narrator[] }>(
-      `/api/libraries/${libraryId}/narrators`
+      `/api/libraries/${libraryId}/narrators`,
+      { signal }
     );
     return res.narrators.map((narrator) => ({ ...narrator, libraryId }));
   }
@@ -385,8 +427,8 @@ export class ABSClient {
     return `${baseUrl}/api/authors/${authorId}/image${ts ? `?ts=${ts}` : ''}`;
   }
 
-  async getListeningStats(): Promise<ListeningStats> {
-    return this.request<ListeningStats>('/api/me/listening-stats', {}, 30000);
+  async getListeningStats(signal?: AbortSignal): Promise<ListeningStats> {
+    return this.request<ListeningStats>('/api/me/listening-stats', { signal }, 30000);
   }
 
 }

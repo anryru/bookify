@@ -29,6 +29,8 @@ export function RightSidebar({ isOpen, onClose }: RightSidebarProps) {
         transition: 'width 0.2s ease-in-out',
       }}
     >
+      {isOpen && (
+        <>
           {/* Tab bar */}
           <div style={{
             display: 'flex',
@@ -99,6 +101,8 @@ export function RightSidebar({ isOpen, onClose }: RightSidebarProps) {
             {activeTab === 'chapters' && <ChaptersPanel />}
             {activeTab === 'lyrics' && <LyricsPanel />}
           </div>
+        </>
+      )}
     </div>
   );
 }

@@ -148,6 +148,58 @@ describe('LyricsPanel word-level lyrics', () => {
     expect(state.player.seek).toHaveBeenCalledWith(0.8);
   });
 
+  it('renders only the active chapter as word buttons and still seeks from a plain-text chapter', () => {
+    const multiChapterLyrics = {
+      ...wordLyrics,
+      chapters: [
+        {
+          ...wordLyrics.chapters[0],
+          chapterId: 0,
+          words: [
+            { w: 'Первое', s: 0.5, e: 0.8 },
+            { w: 'слово', s: 0.8, e: 1.0 },
+          ],
+        },
+        {
+          ...wordLyrics.chapters[0],
+          chapterId: 1,
+          chapterTitle: 'Глава 2',
+          start: 10,
+          end: 20,
+          words: [
+            { w: 'Другая', s: 10.5, e: 10.8 },
+            { w: 'глава', s: 10.8, e: 11.0 },
+          ],
+        },
+      ],
+    };
+    state.player = makePlayer({
+      lyrics: multiChapterLyrics,
+      currentTime: 11.0,
+    });
+
+    render(<LyricsPanel />);
+
+    const plainChapter = screen.getByText('Первое слово');
+    expect(plainChapter.querySelector('[role="button"]')).toBeNull();
+
+    const textNode = plainChapter.firstChild;
+    expect(textNode?.nodeType).toBe(Node.TEXT_NODE);
+
+    Object.defineProperty(document, 'caretRangeFromPoint', {
+      configurable: true,
+      value: vi.fn(() => ({ startContainer: textNode, startOffset: 7 })),
+    });
+
+    try {
+      fireEvent.click(plainChapter, { clientX: 5, clientY: 5 });
+    } finally {
+      delete (document as any).caretRangeFromPoint;
+    }
+
+    expect(state.player.seek).toHaveBeenCalledWith(0.8);
+  });
+
   it('moves the highlighted word when playback time changes', () => {
     const { rerender } = render(<LyricsPanel />);
 

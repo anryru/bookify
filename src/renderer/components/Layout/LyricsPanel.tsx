@@ -1,12 +1,15 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   Fragment,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
 } from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { usePlayer } from '../../context/PlayerContext';
@@ -16,6 +19,7 @@ import {
   isBookLyricsData,
   loadBookLyrics,
   saveLyrics,
+  type BookLyricsChapter,
   type BookLyricsWord,
   type LyricsContent,
 } from '../../services/lyricsLoader';
@@ -31,6 +35,131 @@ interface ActiveWordEntry {
   wordIndex: number;
   word: BookLyricsWord;
 }
+
+type LyricsChapterMode = 'past' | 'active' | 'future';
+
+interface WordLyricsChapterProps {
+  chapter: BookLyricsChapter;
+  mode: LyricsChapterMode;
+  activeWordIndex: number | null;
+  onSeek: (time: number) => void;
+  setActiveNode: (element: HTMLElement | null) => void;
+}
+
+function getTextOffsetAtPoint(clientX: number, clientY: number): number | null {
+  const doc = document as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+
+  if (typeof doc.caretRangeFromPoint === 'function') {
+    const range = doc.caretRangeFromPoint(clientX, clientY);
+    if (range && range.startContainer.nodeType === Node.TEXT_NODE) {
+      return range.startOffset;
+    }
+  }
+
+  if (typeof doc.caretPositionFromPoint === 'function') {
+    const position = doc.caretPositionFromPoint(clientX, clientY);
+    if (position && position.offsetNode.nodeType === Node.TEXT_NODE) {
+      return position.offset;
+    }
+  }
+
+  return null;
+}
+
+function getWordIndexAtTextOffset(words: BookLyricsWord[], offset: number): number {
+  let cursor = 0;
+  for (let index = 0; index < words.length; index += 1) {
+    const wordEnd = cursor + words[index].w.length;
+    if (offset <= wordEnd) return index;
+    cursor = wordEnd + 1;
+  }
+  return words.length - 1;
+}
+
+/**
+ * Rendering every word as an interactive DOM node for a full-length audiobook
+ * creates hundreds of thousands of elements. Only the chapter containing the
+ * current word needs per-word nodes; all other chapters can stay as plain text
+ * and still support click-to-seek through the caret position.
+ */
+const WordLyricsChapter = memo(function WordLyricsChapter({
+  chapter,
+  mode,
+  activeWordIndex,
+  onSeek,
+  setActiveNode,
+}: WordLyricsChapterProps) {
+  const theme = useTheme();
+
+  if (mode !== 'active') {
+    const text = chapter.words.map((word) => word.w).join(' ');
+    const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+      const offset = getTextOffsetAtPoint(event.clientX, event.clientY);
+      if (offset === null) return;
+      const wordIndex = getWordIndexAtTextOffset(chapter.words, offset);
+      const word = chapter.words[wordIndex];
+      if (word) onSeek(word.s);
+    };
+
+    const style: CSSProperties = {
+      marginBottom: 10,
+      color: mode === 'past' ? theme.colors.textMuted : theme.colors.textSecondary,
+      cursor: 'pointer',
+    };
+
+    return (
+      <div style={style} onClick={handleClick}>
+        {text}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginBottom: 10 }}>
+      {chapter.words.map((word, wordIndex) => {
+        const isActive = activeWordIndex === wordIndex;
+        const isPast = activeWordIndex !== null && wordIndex < activeWordIndex;
+
+        const activate = () => onSeek(word.s);
+        const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            activate();
+          }
+        };
+
+        return (
+          <Fragment key={`${chapter.chapterId}-${wordIndex}`}>
+            <span
+              ref={isActive ? setActiveNode : undefined}
+              role="button"
+              tabIndex={0}
+              aria-current={isActive ? 'true' : undefined}
+              onClick={activate}
+              onKeyDown={handleKeyDown}
+              style={{
+                cursor: 'pointer',
+                color: isActive
+                  ? theme.colors.accent
+                  : isPast
+                    ? theme.colors.textMuted
+                    : theme.colors.textSecondary,
+                fontWeight: isActive ? 600 : 400,
+                transition: 'color 0.2s',
+              }}
+            >
+              {word.w}
+            </span>
+            {' '}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+});
 
 const TERMINAL_STATUSES: LyricsSyncerJobStatus[] = ['done', 'failed', 'cancelled'];
 
@@ -552,6 +681,7 @@ export function LyricsPanel() {
 
   if (syncedData) {
     const activeWord = activeWordPosition;
+    const focusChapterIndex = activeWord?.chapterIndex ?? 0;
 
     return (
       <div
@@ -575,54 +705,29 @@ export function LyricsPanel() {
           fontSize: theme.fonts.sizeLg,
           lineHeight: 1.9,
         }}>
-          {syncedData.chapters.map((chapter, chapterIndex) => (
-            <div key={`${chapter.chapterId}-${chapterIndex}`} style={{ marginBottom: 10 }}>
-              {chapter.words.map((word, wordIndex) => {
-                const isActive =
-                  activeWord?.chapterIndex === chapterIndex &&
-                  activeWord.wordIndex === wordIndex;
-                const isPast =
-                  !!activeWord &&
-                  (chapterIndex < activeWord.chapterIndex ||
-                    (chapterIndex === activeWord.chapterIndex &&
-                      wordIndex < activeWord.wordIndex));
+          {syncedData.chapters.map((chapter, chapterIndex) => {
+            const mode: LyricsChapterMode =
+              chapterIndex === focusChapterIndex
+                ? 'active'
+                : activeWord && chapterIndex < activeWord.chapterIndex
+                  ? 'past'
+                  : 'future';
 
-                const activate = () => seek(word.s);
-                const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    activate();
-                  }
-                };
-
-                return (
-                  <Fragment key={`${chapter.chapterId}-${wordIndex}`}>
-                    <span
-                      ref={isActive ? setActiveRef : undefined}
-                      role="button"
-                      tabIndex={0}
-                      aria-current={isActive ? 'true' : undefined}
-                      onClick={activate}
-                      onKeyDown={handleKeyDown}
-                      style={{
-                        cursor: 'pointer',
-                        color: isActive
-                          ? theme.colors.accent
-                          : isPast
-                            ? theme.colors.textMuted
-                            : theme.colors.textSecondary,
-                        fontWeight: isActive ? 600 : 400,
-                        transition: 'color 0.2s',
-                      }}
-                    >
-                      {word.w}
-                    </span>
-                    {' '}
-                  </Fragment>
-                );
-              })}
-            </div>
-          ))}
+            return (
+              <WordLyricsChapter
+                key={`${chapter.chapterId}-${chapterIndex}`}
+                chapter={chapter}
+                mode={mode}
+                activeWordIndex={
+                  chapterIndex === focusChapterIndex && activeWord
+                    ? activeWord.wordIndex
+                    : null
+                }
+                onSeek={seek}
+                setActiveNode={setActiveRef}
+              />
+            );
+          })}
         </div>
         <LyricsDropZone isDragging={isDragging} />
       </div>

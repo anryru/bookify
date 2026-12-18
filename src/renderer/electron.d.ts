@@ -40,6 +40,7 @@ declare global {
       updater: {
         getState: () => Promise<UpdateState>;
         check: () => Promise<void>;
+        download: () => Promise<void>;
         install: () => Promise<void>;
         onState: (callback: (state: UpdateState) => void) => () => void;
       };

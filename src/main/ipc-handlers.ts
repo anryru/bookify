@@ -10,7 +10,12 @@ import {
 } from './store';
 import { LyricsSyncerClient } from './lyricsSyncerClient';
 import { LyricsSyncerService } from './lyricsSyncerService';
-import { checkForUpdates, getUpdateState, quitAndInstallUpdate } from './updater';
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateState,
+  quitAndInstallUpdate,
+} from './updater';
 import {
   isAllowedLyricsDirectory,
   isSafeLibraryItemId,
@@ -71,6 +76,7 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('updater:state', () => getUpdateState());
   ipcMain.handle('updater:check', () => checkForUpdates());
+  ipcMain.handle('updater:download', () => downloadUpdate());
   ipcMain.handle('updater:install', () => {
     quitAndInstallUpdate();
   });

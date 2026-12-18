@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   updater: {
     getState: () => ipcRenderer.invoke('updater:state'),
     check: () => ipcRenderer.invoke('updater:check'),
+    download: () => ipcRenderer.invoke('updater:download'),
     install: () => ipcRenderer.invoke('updater:install'),
     onState: (callback: (state: UpdateState) => void) => {
       const listener = (_event: unknown, state: UpdateState) => {

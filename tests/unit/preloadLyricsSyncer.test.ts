@@ -81,6 +81,9 @@ describe('preload lyrics syncer bridge', () => {
     await updater.check();
     expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:check');
 
+    await updater.download();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:download');
+
     await updater.install();
     expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:install');
 

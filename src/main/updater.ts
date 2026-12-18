@@ -57,7 +57,7 @@ async function getAutoUpdater(): Promise<AppUpdater> {
   if (!updaterPromise) {
     updaterPromise = (async () => {
       const autoUpdater = await loadAutoUpdater();
-      autoUpdater.autoDownload = true;
+      autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = true;
 
       autoUpdater.on('checking-for-update', () => {
@@ -123,7 +123,7 @@ export async function checkForUpdates(): Promise<void> {
 
   try {
     const autoUpdater = await getAutoUpdater();
-    await autoUpdater.checkForUpdatesAndNotify();
+    await autoUpdater.checkForUpdates();
   } catch (error) {
     publishState({
       status: 'error',
@@ -131,6 +131,27 @@ export async function checkForUpdates(): Promise<void> {
       progress: null,
     });
     console.warn('[updater] Update check failed:', error);
+  }
+}
+
+export async function downloadUpdate(): Promise<void> {
+  const app = electron.app;
+  if (!app?.isPackaged) return;
+
+  const state = currentState();
+  if (state.status !== 'available') return;
+
+  try {
+    const autoUpdater = await getAutoUpdater();
+    publishState({ status: 'downloading', progress: 0, error: null });
+    await autoUpdater.downloadUpdate();
+  } catch (error) {
+    publishState({
+      status: 'error',
+      error: error instanceof Error ? error.message : String(error),
+      progress: null,
+    });
+    console.warn('[updater] Update download failed:', error);
   }
 }
 

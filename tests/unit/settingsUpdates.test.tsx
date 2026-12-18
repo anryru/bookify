@@ -8,6 +8,7 @@ type UpdateListener = (state: any) => void;
 const state = vi.hoisted(() => ({
   settings: null as any,
   check: vi.fn(),
+  download: vi.fn(),
   install: vi.fn(),
   getState: vi.fn(),
   onState: vi.fn(),
@@ -49,6 +50,7 @@ describe('updates settings', () => {
     };
     state.listener = null;
     state.check.mockReset().mockResolvedValue(undefined);
+    state.download.mockReset().mockResolvedValue(undefined);
     state.install.mockReset().mockResolvedValue(undefined);
     state.getState.mockReset().mockImplementation(async () => state.updateState);
     state.unsubscribe.mockReset();
@@ -81,6 +83,7 @@ describe('updates settings', () => {
         updater: {
           getState: state.getState,
           check: state.check,
+          download: state.download,
           install: state.install,
           onState: state.onState,
         },
@@ -91,6 +94,32 @@ describe('updates settings', () => {
   afterEach(() => {
     cleanup();
     delete (window as any).api;
+  });
+
+  it('offers an explicit download button when an update is available', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => {
+      expect(screen.getByText('0.1.4')).toBeTruthy();
+    });
+
+    act(() => {
+      state.listener?.({
+        status: 'available',
+        currentVersion: '0.1.4',
+        latestVersion: '0.1.5',
+        progress: null,
+        error: null,
+      });
+    });
+
+    const downloadButton = screen.getByRole('button', { name: 'settings.downloadUpdate' });
+    expect(screen.queryByRole('button', { name: 'settings.checkForUpdates' })).toBeNull();
+    fireEvent.click(downloadButton);
+
+    await waitFor(() => {
+      expect(state.download).toHaveBeenCalledTimes(1);
+    });
+    expect(state.install).not.toHaveBeenCalled();
   });
 
   it('checks for updates and offers to quit when an update is downloaded', async () => {

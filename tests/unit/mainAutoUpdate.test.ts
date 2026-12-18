@@ -9,7 +9,8 @@ const state = vi.hoisted(() => ({
     autoDownload: false,
     autoInstallOnAppQuit: false,
     on: vi.fn(),
-    checkForUpdatesAndNotify: vi.fn().mockResolvedValue(undefined),
+    checkForUpdates: vi.fn().mockResolvedValue(undefined),
+    downloadUpdate: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -100,7 +101,8 @@ describe('auto-update startup', () => {
     vi.clearAllMocks();
     state.windows.length = 0;
     state.appHandlers.clear();
-    state.updater.checkForUpdatesAndNotify.mockClear();
+    state.updater.checkForUpdates.mockClear();
+    state.updater.downloadUpdate.mockClear();
     state.updater.on.mockClear();
     state.isPackaged = true;
     vi.stubGlobal('__dirname', '/virtual/bookify/out/main');
@@ -111,10 +113,11 @@ describe('auto-update startup', () => {
     await loadMain();
 
     await vi.waitFor(() => {
-      expect(state.updater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(1);
+      expect(state.updater.checkForUpdates).toHaveBeenCalledTimes(1);
     });
-    expect(state.updater.autoDownload).toBe(true);
+    expect(state.updater.autoDownload).toBe(false);
     expect(state.updater.autoInstallOnAppQuit).toBe(true);
+    expect(state.updater.downloadUpdate).not.toHaveBeenCalled();
     expect(state.updater.on).toHaveBeenCalledWith('error', expect.any(Function));
   });
 
@@ -125,6 +128,7 @@ describe('auto-update startup', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(state.updater.checkForUpdatesAndNotify).not.toHaveBeenCalled();
+    expect(state.updater.checkForUpdates).not.toHaveBeenCalled();
+    expect(state.updater.downloadUpdate).not.toHaveBeenCalled();
   });
 });

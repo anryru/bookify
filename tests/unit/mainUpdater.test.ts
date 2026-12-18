@@ -17,7 +17,8 @@ const state = vi.hoisted(() => ({
   updater: {
     autoDownload: false,
     autoInstallOnAppQuit: false,
-    checkForUpdatesAndNotify: vi.fn().mockResolvedValue(undefined),
+    checkForUpdates: vi.fn().mockResolvedValue(undefined),
+    downloadUpdate: vi.fn().mockResolvedValue(undefined),
     on: vi.fn((event: string, handler: Function) => {
       state.handlers.set(event, handler);
     }),
@@ -50,7 +51,8 @@ describe('auto-updater runtime', () => {
     state.windows[0].webContents.send.mockClear();
     state.updater.autoDownload = false;
     state.updater.autoInstallOnAppQuit = false;
-    state.updater.checkForUpdatesAndNotify.mockReset().mockResolvedValue(undefined);
+    state.updater.checkForUpdates.mockReset().mockResolvedValue(undefined);
+    state.updater.downloadUpdate.mockReset().mockResolvedValue(undefined);
     state.updater.on.mockClear();
   });
 
@@ -59,10 +61,25 @@ describe('auto-updater runtime', () => {
 
     await checkForUpdates();
 
-    expect(state.updater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(1);
-    expect(state.updater.autoDownload).toBe(true);
+    expect(state.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(state.updater.autoDownload).toBe(false);
     expect(state.updater.autoInstallOnAppQuit).toBe(true);
+    expect(state.updater.downloadUpdate).not.toHaveBeenCalled();
     expect(getUpdateState().currentVersion).toBe('0.1.4');
+  });
+
+  it('makes an available update wait for an explicit download', async () => {
+    const { checkForUpdates, downloadUpdate, getUpdateState } = await loadUpdater();
+    await checkForUpdates();
+
+    state.handlers.get('update-available')?.({ version: '0.1.5' });
+    expect(getUpdateState()).toMatchObject({ status: 'available', latestVersion: '0.1.5' });
+    expect(state.updater.downloadUpdate).not.toHaveBeenCalled();
+
+    await downloadUpdate();
+
+    expect(state.updater.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(getUpdateState()).toMatchObject({ status: 'downloading', progress: 0 });
   });
 
   it('publishes download progress and allows quitting only after an update is ready', async () => {

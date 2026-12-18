@@ -212,6 +212,17 @@ export function SettingsPage() {
     }
   };
 
+  const handleDownloadUpdate = async () => {
+    const api = window.api?.updater;
+    if (!api?.download) return;
+    setUpdateBusy(true);
+    try {
+      await api.download();
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
   const handleInstallUpdate = async () => {
     const api = window.api?.updater;
     if (!api) return;
@@ -544,6 +555,17 @@ export function SettingsPage() {
                 }}
               >
                 {t('settings.quitToInstall')}
+              </button>
+            ) : updateStatus === 'available' ? (
+              <button
+                type="button"
+                style={BUTTON_STYLE}
+                disabled={!updateApiAvailable || updateBusy}
+                onClick={() => {
+                  void handleDownloadUpdate();
+                }}
+              >
+                {t('settings.downloadUpdate')}
               </button>
             ) : (
               <button

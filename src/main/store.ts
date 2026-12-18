@@ -1,6 +1,7 @@
 import Store from 'electron-store';
 import { DEFAULT_SETTINGS, type AppSettings } from '../shared/settings';
 import type { LyricsSyncerPersistedJob } from '../shared/lyricsSyncer';
+import { parseStoredJson } from './configJson';
 
 interface LyricsSyncerStoreShape {
   apiKey: string;
@@ -14,7 +15,10 @@ let lyricsSyncerStore: Store<LyricsSyncerStoreShape> | null = null;
 // the main process (including BOOKIFY_E2E_USER_DATA) after app startup.
 function getSettingsStore(): Store<AppSettings> {
   if (!settingsStore) {
-    settingsStore = new Store<AppSettings>({ defaults: DEFAULT_SETTINGS });
+    settingsStore = new Store<AppSettings>({
+      defaults: DEFAULT_SETTINGS,
+      deserialize: (value) => parseStoredJson<AppSettings>(value),
+    });
   }
   return settingsStore;
 }
@@ -26,6 +30,7 @@ function getLyricsSyncerStore(): Store<LyricsSyncerStoreShape> {
     lyricsSyncerStore = new Store<LyricsSyncerStoreShape>({
       name: 'lyrics-syncer',
       defaults: { apiKey: '', jobs: [] },
+      deserialize: (value) => parseStoredJson<LyricsSyncerStoreShape>(value),
     });
   }
   return lyricsSyncerStore;

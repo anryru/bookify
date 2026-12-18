@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { LyricsSyncerUpdate } from '../shared/lyricsSyncer';
 import type { UpdateState } from '../shared/updater';
+import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
+import type { PlaybackRate } from '../shared/playback';
 
 contextBridge.exposeInMainWorld('api', {
   settings: {
@@ -27,6 +29,41 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('lyrics-syncer:update', listener);
       return () => {
         ipcRenderer.removeListener('lyrics-syncer:update', listener);
+      };
+    },
+  },
+  miniPlayer: {
+    open: () => ipcRenderer.invoke('mini-player:open'),
+    getState: () => ipcRenderer.invoke('mini-player:get-state'),
+    updateState: (state: MiniPlayerState | null) =>
+      ipcRenderer.send('mini-player:update-state', state),
+    command: (command: MiniPlayerCommand) =>
+      ipcRenderer.send('mini-player:command', command),
+    onState: (callback: (state: MiniPlayerState | null) => void) => {
+      const listener = (_event: unknown, state: MiniPlayerState | null) => {
+        callback(state);
+      };
+      ipcRenderer.on('mini-player:state', listener);
+      return () => {
+        ipcRenderer.removeListener('mini-player:state', listener);
+      };
+    },
+    onSeek: (callback: (time: number) => void) => {
+      const listener = (_event: unknown, time: number) => {
+        callback(time);
+      };
+      ipcRenderer.on('mini-player:seek', listener);
+      return () => {
+        ipcRenderer.removeListener('mini-player:seek', listener);
+      };
+    },
+    onSetPlaybackRate: (callback: (rate: PlaybackRate) => void) => {
+      const listener = (_event: unknown, rate: PlaybackRate) => {
+        callback(rate);
+      };
+      ipcRenderer.on('mini-player:set-rate', listener);
+      return () => {
+        ipcRenderer.removeListener('mini-player:set-rate', listener);
       };
     },
   },

@@ -107,4 +107,52 @@ describe('preload lyrics syncer bridge', () => {
     unsubscribe();
     expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('updater:state', listener);
   });
+
+  it('exposes the mini-player bridge and forwards state and commands', async () => {
+    await import('../../src/preload/index');
+    const miniPlayer = state.exposed.api.miniPlayer;
+
+    await miniPlayer.open();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('mini-player:open');
+
+    await miniPlayer.getState();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('mini-player:get-state');
+
+    const stateUpdate = { bookId: 'book-1' };
+    miniPlayer.updateState(stateUpdate);
+    expect(state.ipcRenderer.send).toHaveBeenCalledWith('mini-player:update-state', stateUpdate);
+
+    miniPlayer.command({ type: 'play-pause' });
+    expect(state.ipcRenderer.send).toHaveBeenCalledWith('mini-player:command', { type: 'play-pause' });
+
+    const stateCallback = vi.fn();
+    const stopState = miniPlayer.onState(stateCallback);
+    const stateListener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'mini-player:state'
+    )![1];
+    stateListener({}, stateUpdate);
+    expect(stateCallback).toHaveBeenCalledWith(stateUpdate);
+    stopState();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:state', stateListener);
+
+    const seekCallback = vi.fn();
+    const stopSeek = miniPlayer.onSeek(seekCallback);
+    const seekListener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'mini-player:seek'
+    )![1];
+    seekListener({}, 42);
+    expect(seekCallback).toHaveBeenCalledWith(42);
+    stopSeek();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:seek', seekListener);
+
+    const rateCallback = vi.fn();
+    const stopRate = miniPlayer.onSetPlaybackRate(rateCallback);
+    const rateListener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'mini-player:set-rate'
+    )![1];
+    rateListener({}, 1.5);
+    expect(rateCallback).toHaveBeenCalledWith(1.5);
+    stopRate();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:set-rate', rateListener);
+  });
 });

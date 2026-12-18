@@ -6,6 +6,8 @@ import type {
   LyricsSyncerUpdate,
 } from '../shared/lyricsSyncer';
 import type { UpdateState } from '../shared/updater';
+import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
+import type { PlaybackRate } from '../shared/playback';
 
 declare global {
   namespace React {
@@ -36,6 +38,15 @@ declare global {
         testConnection: () => Promise<LyricsSyncerTestResult>;
         setApiKey: (apiKey: string) => Promise<void>;
         onUpdate: (callback: (update: LyricsSyncerUpdate) => void) => () => void;
+      };
+      miniPlayer: {
+        open: () => Promise<void>;
+        getState: () => Promise<MiniPlayerState | null>;
+        updateState: (state: MiniPlayerState | null) => void;
+        command: (command: MiniPlayerCommand) => void;
+        onState: (callback: (state: MiniPlayerState | null) => void) => () => void;
+        onSeek: (callback: (time: number) => void) => () => void;
+        onSetPlaybackRate: (callback: (rate: PlaybackRate) => void) => () => void;
       };
       updater: {
         getState: () => Promise<UpdateState>;

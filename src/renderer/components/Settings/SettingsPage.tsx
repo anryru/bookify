@@ -345,6 +345,18 @@ export function SettingsPage() {
               <option value="chapter">{t('player.chapterProgress')}</option>
             </select>
           </div>
+          <div style={ROW_STYLE}>
+            <div>
+              <label htmlFor="smart-rewind" style={LABEL_STYLE}>{t('settings.smartRewind')}</label>
+              <div style={SUB_LABEL_STYLE}>{t('settings.smartRewindHint')}</div>
+            </div>
+            <input
+              id="smart-rewind"
+              type="checkbox"
+              checked={settings.smartRewind !== false}
+              onChange={(e) => updateSettings({ smartRewind: e.target.checked })}
+            />
+          </div>
         </div>
       </div>
 

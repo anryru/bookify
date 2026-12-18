@@ -49,6 +49,8 @@
     "prevChapter": "Previous chapter",
     "nextChapter": "Next chapter",
     "playPause": "Play / Pause",
+    "openMiniPlayer": "Open mini player",
+    "showMainWindow": "Show Bookify",
     "toggleProgressMode": "Toggle progress mode"
   },
   "sidebar": {
@@ -183,6 +185,8 @@
     "serverAddress": "Server address",
     "changeServer": "Change server",
     "audio": "Audio",
+    "smartRewind": "Smart Rewind",
+    "smartRewindHint": "Rewind 30 seconds when returning to a book after 24 hours.",
     "volume": "Volume",
     "defaultSpeed": "Default speed",
     "player": "Player",

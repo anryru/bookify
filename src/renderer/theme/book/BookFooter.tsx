@@ -260,6 +260,19 @@ export function BookFooter() {
 
       {/* Right: Volume */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <button
+          type="button"
+          onClick={() => { void window.api?.miniPlayer?.open(); }}
+          title={t('player.openMiniPlayer')}
+          aria-label={t('player.openMiniPlayer')}
+          style={{
+            background: 'none', border: 'none', cursor: 'pointer',
+            color: c.textMuted, fontSize: 16, padding: '2px 6px',
+            display: 'flex', alignItems: 'center',
+          }}
+        >
+          ⧉
+        </button>
         <span style={{ color: c.textMuted, fontSize: theme.fonts.sizeSm }}>🔊</span>
         <input
           type="range" min={0} max={1} step={0.01} value={volume}

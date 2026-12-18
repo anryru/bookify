@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
+import { closeMiniPlayer, setMiniPlayerMainWindow } from './miniPlayer'
 import {
   createTray,
   destroyDesktopResources,
@@ -41,6 +42,7 @@ function createWindow(): void {
   })
 
   mainWindow = win
+  setMiniPlayerMainWindow(win)
   createTray(win)
 
   let allowClose = false
@@ -115,6 +117,8 @@ function createWindow(): void {
     ipcMain.removeListener('app:quit-ready', onQuitReady)
     if (mainWindow === win) {
       mainWindow = null
+      closeMiniPlayer()
+      setMiniPlayerMainWindow(null)
     }
   })
 

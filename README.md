@@ -92,6 +92,8 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 ## Desktop integration
 
 - Sleep timer with 5, 10, 15, 30, 45, and 60 minute presets, or end of the current chapter.
+- Smart Rewind: after a 24-hour break, playback resumes 30 seconds earlier. Can be disabled in Settings.
+- Compact always-on-top mini player with cover art, book/chapter metadata, playback speed, progress, and playback controls. Its progress bar follows the book/chapter progress setting.
 - System media controls on Windows, macOS, and Linux with book/chapter metadata, cover art, playback progress, and chapter navigation.
 - System tray icon with Show, Play/Pause, Next chapter, Previous chapter, and Quit actions.
 - Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.

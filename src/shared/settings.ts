@@ -2,6 +2,7 @@ export interface AppSettings {
   volume: number;
   defaultPlaybackRate: number;
   progressMode: 'book' | 'chapter';
+  smartRewind: boolean;
   theme: 'dark' | 'light' | 'system';
   design: 'obsidian' | 'grimoire';
   language: 'en' | 'ru';
@@ -15,6 +16,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   volume: 0.8,
   defaultPlaybackRate: 1.0,
   progressMode: 'book',
+  smartRewind: true,
   theme: 'dark',
   design: 'obsidian',
   language: 'en',
@@ -41,6 +43,9 @@ export function isValidSettingsPatch(value: unknown): value is Partial<AppSettin
         break;
       case 'progressMode':
         if (entry !== 'book' && entry !== 'chapter') return false;
+        break;
+      case 'smartRewind':
+        if (typeof entry !== 'boolean') return false;
         break;
       case 'theme':
         if (entry !== 'dark' && entry !== 'light' && entry !== 'system') return false;

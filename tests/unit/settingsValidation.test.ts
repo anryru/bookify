@@ -7,6 +7,7 @@ describe('settings patch validation', () => {
     expect(isValidSettingsPatch({
       volume: 0.5,
       progressMode: 'chapter',
+      smartRewind: true,
       theme: 'system',
       design: 'grimoire',
       language: 'ru',
@@ -22,6 +23,7 @@ describe('settings patch validation', () => {
     expect(isValidSettingsPatch({ volume: 2 })).toBe(false);
     expect(isValidSettingsPatch({ volume: 'loud' })).toBe(false);
     expect(isValidSettingsPatch({ progressMode: 'chapterish' })).toBe(false);
+    expect(isValidSettingsPatch({ smartRewind: 'yes' })).toBe(false);
     expect(isValidSettingsPatch({ bookLyricsPath: 42 })).toBe(false);
     expect(isValidSettingsPatch({ lyricsSyncerAutoGenerate: 'yes' })).toBe(false);
     expect(isValidSettingsPatch(null)).toBe(false);

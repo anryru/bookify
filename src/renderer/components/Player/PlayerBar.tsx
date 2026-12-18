@@ -224,6 +224,15 @@ export function PlayerBar() {
             </div>
           )}
         </div>
+        <button
+          type="button"
+          style={SMALL_BUTTON_STYLE}
+          title={t('player.openMiniPlayer')}
+          aria-label={t('player.openMiniPlayer')}
+          onClick={() => { void window.api?.miniPlayer?.open(); }}
+        >
+          ⧉
+        </button>
         <input type="range" min={0} max={1} step={0.01} value={volume} onChange={handleVolumeChange}
           style={{ ...RANGE_STYLE, width: 80, height: 4 }} title={t('player.volume')} />
       </div>

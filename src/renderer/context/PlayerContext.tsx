@@ -18,10 +18,10 @@ import { clearPendingProgress, loadPendingProgress, savePendingProgress } from '
 import { notifyLibraryProgress } from '../services/libraryProgressBridge';
 import { registerSessionFlushHandler } from '../services/sessionFlush';
 import { useSettings } from './SettingsContext';
+import { applySmartRewind } from '../utils/smartRewind';
+import { PLAYBACK_RATES, type PlaybackRate } from '../../shared/playback';
 
-export type PlaybackRate = 0.5 | 0.75 | 1 | 1.2 | 1.25 | 1.5 | 1.75 | 2;
-
-export const PLAYBACK_RATES: PlaybackRate[] = [0.5, 0.75, 1, 1.2, 1.25, 1.5, 1.75, 2];
+export { PLAYBACK_RATES, type PlaybackRate } from '../../shared/playback';
 
 export type SleepTimer =
   | { mode: 'duration'; minutes: number; endsAt: number }
@@ -636,11 +636,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // requested, pick up progress that another device may have saved.
       if (currentBook?.id === book.id && sessionId) {
         let targetTime = resumeTime;
+        let lastListenedAt = 0;
         if (targetTime === undefined) {
           const freshProgress = await getFreshServerProgress(book.id);
           if (freshProgress) {
             targetTime = freshProgress.currentTime;
+            lastListenedAt = freshProgress.lastUpdate;
           }
+        }
+        if (targetTime !== undefined && (!resumeTime || resumeTime <= 0)) {
+          targetTime = applySmartRewind(
+            targetTime,
+            lastListenedAt,
+            Boolean(settings.smartRewind)
+          );
         }
 
         if (targetTime !== undefined) {
@@ -751,6 +760,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         timeToResume = fullBook.progress?.currentTime ?? undefined;
       }
 
+      if (timeToResume && timeToResume > 0 && (!resumeTime || resumeTime <= 0)) {
+        const lastListenedAt = Math.max(
+          serverProgress?.lastUpdate ?? 0,
+          fullBook.progress?.lastUpdate ?? 0
+        );
+        timeToResume = applySmartRewind(
+          timeToResume,
+          lastListenedAt,
+          Boolean(settings.smartRewind)
+        );
+      }
+
       const totalDuration = playResponse.duration || fullBook.media.duration || 0;
       setDuration(totalDuration);
 
@@ -847,7 +868,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Start progress tracking
       tracker.startTracking(playResponse.id, totalDuration);
     },
-    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback, flushSession, getEngine, getFreshServerProgress]
+    [playbackRate, volume, currentBook, sessionId, loadLyricsCallback, flushSession, getEngine, getFreshServerProgress, settings.smartRewind]
   );
 
   const updateQueueState = useCallback((books: LibraryItem[]) => {

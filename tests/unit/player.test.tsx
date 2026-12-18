@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
     volume: 0.8,
     defaultPlaybackRate: 1,
     progressMode: 'book' as 'book' | 'chapter',
+    smartRewind: true,
     bookLyricsPath: '',
   },
 }));
@@ -101,7 +102,7 @@ const secondTrack: AudioTrack = {
   codec: 'mp3',
 };
 
-function makeProgress(currentTime: number): MediaProgress {
+function makeProgress(currentTime: number, lastUpdate = 0): MediaProgress {
   return {
     id: 'progress-1',
     libraryItemId: 'book-1',
@@ -110,7 +111,7 @@ function makeProgress(currentTime: number): MediaProgress {
     progress: currentTime / 100,
     isFinished: false,
     hideFromContinueListening: false,
-    lastUpdate: 0,
+    lastUpdate,
     startedAt: 0,
   };
 }
@@ -269,6 +270,7 @@ describe('player sessions and resume', () => {
   beforeEach(() => {
     state.engines.length = 0;
     state.trackers.length = 0;
+    state.settings.smartRewind = true;
     state.client = createClient();
     installWindowApi();
   });
@@ -307,6 +309,48 @@ describe('player sessions and resume', () => {
     });
 
     expect(state.engines[0].seek).toHaveBeenCalledWith(15);
+  });
+
+  it('applies Smart Rewind when resuming after a long break', async () => {
+    const book = makeBook(10);
+    const lastListenedAt = Date.now() - 25 * 60 * 60 * 1000;
+    state.client.getProgress.mockResolvedValue(makeProgress(90, lastListenedAt));
+
+    const { getPlayer } = renderPlayer();
+    await flushPromises();
+
+    await act(async () => {
+      await getPlayer().playBook(book);
+    });
+
+    expect(state.engines[0].seek).toHaveBeenCalledWith(60);
+  });
+
+  it('does not apply Smart Rewind when it is disabled or the resume target is explicit', async () => {
+    const book = makeBook(10);
+    const lastListenedAt = Date.now() - 25 * 60 * 60 * 1000;
+    state.client.getProgress.mockResolvedValue(makeProgress(90, lastListenedAt));
+    state.settings.smartRewind = false;
+
+    const first = renderPlayer();
+    await flushPromises();
+    await act(async () => {
+      await first.getPlayer().playBook(book);
+    });
+    expect(state.engines[0].seek).toHaveBeenCalledWith(90);
+
+    cleanup();
+    state.settings.smartRewind = true;
+    state.engines.length = 0;
+    state.client = createClient();
+    state.client.getProgress.mockResolvedValue(makeProgress(90, lastListenedAt));
+
+    const second = renderPlayer();
+    await flushPromises();
+    await act(async () => {
+      await second.getPlayer().playBook(book, 90);
+    });
+    expect(state.engines[0].seek).toHaveBeenCalledWith(90);
   });
 
   it('passes the auth token to the HLS engine separately from the stream URL', async () => {

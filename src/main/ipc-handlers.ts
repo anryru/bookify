@@ -26,6 +26,17 @@ import type {
   LyricsSyncerStartOptions,
   LyricsSyncerUpdate,
 } from '../shared/lyricsSyncer';
+import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
+import { isPlaybackRate } from '../shared/playback';
+import {
+  getMiniPlayerState,
+  handleMiniPlayerCommand,
+  isMiniPlayerMainContent,
+  isMiniPlayerWindowContent,
+  isValidMiniPlayerState,
+  openMiniPlayer,
+  setMiniPlayerState,
+} from './miniPlayer';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -79,6 +90,34 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('updater:download', () => downloadUpdate());
   ipcMain.handle('updater:install', () => {
     quitAndInstallUpdate();
+  });
+
+  ipcMain.handle('mini-player:open', (event) => {
+    if (!isMiniPlayerMainContent(event.sender)) return;
+    openMiniPlayer();
+  });
+  ipcMain.handle('mini-player:get-state', () => getMiniPlayerState());
+  ipcMain.on('mini-player:update-state', (event, state: MiniPlayerState | null) => {
+    if (!isMiniPlayerMainContent(event.sender)) return;
+    if (state === null) {
+      setMiniPlayerState(null);
+      return;
+    }
+    if (isValidMiniPlayerState(state)) {
+      setMiniPlayerState(state);
+    }
+  });
+  ipcMain.on('mini-player:command', (event, command: MiniPlayerCommand) => {
+    if (!isMiniPlayerWindowContent(event.sender)) return;
+    if (!command || typeof command !== 'object') return;
+    if (command.type === 'seek') {
+      if (typeof command.time !== 'number' || !Number.isFinite(command.time)) return;
+    } else if (command.type === 'set-rate') {
+      if (!isPlaybackRate(command.rate)) return;
+    } else if (!['play-pause', 'next', 'previous', 'show-main', 'close'].includes(command.type)) {
+      return;
+    }
+    handleMiniPlayerCommand(command);
   });
 
   ipcMain.handle(

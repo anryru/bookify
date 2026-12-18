@@ -49,6 +49,8 @@
     "prevChapter": "Предыдущая глава",
     "nextChapter": "Следующая глава",
     "playPause": "Воспроизведение / Пауза",
+    "openMiniPlayer": "Открыть мини-плеер",
+    "showMainWindow": "Показать Bookify",
     "toggleProgressMode": "Переключить режим прогресса"
   },
   "sidebar": {
@@ -183,6 +185,8 @@
     "serverAddress": "Адрес сервера",
     "changeServer": "Сменить сервер",
     "audio": "Звук",
+    "smartRewind": "Умная перемотка",
+    "smartRewindHint": "Отматывать 30 секунд при возврате к книге после 24 часов.",
     "volume": "Громкость",
     "defaultSpeed": "Скорость по умолчанию",
     "player": "Плеер",

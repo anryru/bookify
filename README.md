@@ -70,16 +70,16 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Week, month, and year views.
 - Year-in-review collage, listening heatmap, top author/narrator/genre, and detailed session history.
 
-### Lyrics
+### Audiobook text
 
-- Lyrics in the collapsible right sidebar.
+- Audiobook text in the collapsible right sidebar.
 - Supports LRC, JSON, and TXT files, including drag-and-drop.
-- Optional word-level text sync for EPUB and audiobook pairs through the companion Docker lyrics syncer.
+- Optional word-level text sync for EPUB and audiobook pairs through the companion Docker text syncer.
 - Highlights the current line or word by timestamp, auto-scrolls, and seeks on click.
-- Save lyrics as JSON to a configured folder.
-- Configure the syncer URL, API key, and lyrics folder under Settings → Text sync.
+- Save audiobook text as JSON to a configured folder.
+- Configure the syncer URL, API key, and text folder under Settings → Text sync.
 
-![Lyrics tab with the current word highlighted in Кровь и железо](docs/screenshots/lyrics.png)
+![Audiobook text in the Lyrics tab with the current word highlighted in Кровь и железо](docs/screenshots/lyrics.png)
 
 ### Interface
 
@@ -87,7 +87,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Dark, light, and system themes.
 - English and Russian localization with live language switching.
 - Collapsible right sidebar with Chapters and Lyrics tabs.
-- Configurable grid density and lyrics folder.
+- Configurable grid density and audiobook text folder.
 
 ## Desktop integration
 
@@ -196,7 +196,7 @@ bookify/
 │       ├── components/        # UI components
 │       │   ├── Auth/
 │       │   ├── Book/
-│       │   ├── Layout/        # Layout, sidebars, chapters, lyrics
+│       │   ├── Layout/        # Layout, sidebars, chapters, text
 │       │   ├── Player/
 │       │   ├── Reader/        # EPUB reader
 │       │   ├── Settings/
@@ -227,7 +227,7 @@ bookify/
 
 - Interface and player settings are stored in the Electron user data directory with `electron-store`.
 - The server URL, token, and basic user information are stored in the application's `localStorage`.
-- Stored settings include volume, default playback speed, progress mode, theme, design, language, grid density, and the lyrics folder.
+- Stored settings include volume, default playback speed, progress mode, theme, design, language, grid density, and the audiobook text folder.
 
 ## Known limitations
 

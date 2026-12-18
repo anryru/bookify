@@ -234,28 +234,17 @@ describe('desktop tray and media key integration', () => {
     expect(state.appQuit).toHaveBeenCalled();
   });
 
-  it('registers global media keys and routes them to the renderer', async () => {
+  it('leaves media keys to the OS media session instead of registering global shortcuts', async () => {
     await loadMain();
-    const window = state.windows[0];
 
-    const registered = state.globalShortcut.register.mock.calls.map((call) => call[0]);
-    expect(registered).toEqual(
-      expect.arrayContaining(['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack'])
-    );
-
-    const playPauseCall = state.globalShortcut.register.mock.calls.find(
-      (call) => call[0] === 'MediaPlayPause'
-    );
-    playPauseCall![1]();
-    expect(window.webContents.send).toHaveBeenCalledWith('media-key', 'play-pause');
+    expect(state.globalShortcut.register).not.toHaveBeenCalled();
   });
 
-  it('unregisters media keys and destroys the tray when the app quits', async () => {
+  it('destroys the tray when the app quits', async () => {
     await loadMain();
 
     emitAppEvent('before-quit');
 
-    expect(state.globalShortcut.unregister).toHaveBeenCalledWith('MediaPlayPause');
     expect(state.trays[0].destroy).toHaveBeenCalled();
   });
 });

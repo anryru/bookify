@@ -7,7 +7,6 @@ import {
   isDesktopQuitting,
   isTrayAvailable,
   markDesktopQuitting,
-  registerMediaKeys,
 } from './desktop'
 import { checkForUpdates } from './updater'
 
@@ -43,7 +42,6 @@ function createWindow(): void {
 
   mainWindow = win
   createTray(win)
-  registerMediaKeys(win)
 
   let allowClose = false
   let quitPending = false

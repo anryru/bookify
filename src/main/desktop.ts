@@ -3,14 +3,7 @@ import path from 'path';
 
 export type MediaCommand = 'play-pause' | 'next' | 'previous';
 
-const MEDIA_SHORTCUTS: Array<{ accelerator: string; command: MediaCommand }> = [
-  { accelerator: 'MediaPlayPause', command: 'play-pause' },
-  { accelerator: 'MediaNextTrack', command: 'next' },
-  { accelerator: 'MediaPreviousTrack', command: 'previous' },
-];
-
 let tray: electron.Tray | null = null;
-let registeredShortcuts: string[] = [];
 let desktopQuitting = false;
 
 // Electron mocks in older tests only expose the APIs used by those tests.
@@ -147,40 +140,7 @@ export function createTray(win: electron.BrowserWindow): boolean {
   }
 }
 
-export function registerMediaKeys(win: electron.BrowserWindow): void {
-  const shortcut = getElectronValue<typeof electron.globalShortcut>('globalShortcut');
-  if (!shortcut || typeof shortcut.register !== 'function') return;
-
-  for (const { accelerator, command } of MEDIA_SHORTCUTS) {
-    try {
-      shortcut.register(accelerator, () => sendMediaCommand(win, command));
-      registeredShortcuts.push(accelerator);
-    } catch {
-      // Some desktop environments do not allow registering media keys.
-    }
-  }
-}
-
-export function unregisterMediaKeys(): void {
-  const shortcut = getElectronValue<typeof electron.globalShortcut>('globalShortcut');
-  if (!shortcut || typeof shortcut.unregister !== 'function') {
-    registeredShortcuts = [];
-    return;
-  }
-
-  for (const accelerator of registeredShortcuts) {
-    try {
-      shortcut.unregister(accelerator);
-    } catch {
-      // Ignore failures while the application is shutting down.
-    }
-  }
-  registeredShortcuts = [];
-}
-
 export function destroyDesktopResources(): void {
-  unregisterMediaKeys();
-
   if (tray) {
     try {
       tray.destroy();

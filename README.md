@@ -95,7 +95,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - System media controls on Windows, macOS, and Linux with book/chapter metadata, cover art, playback progress, and chapter navigation.
 - System tray icon with Show, Play/Pause, Next chapter, Previous chapter, and Quit actions.
 - Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.
-- Global media keys for Play/Pause, Next, and Previous where the desktop environment allows registering them.
+- Media keys for Play/Pause, Next, and Previous are handled through the system media session.
 - Native window controls and persistent playback settings.
 - Auto-updates from GitHub Releases, with a manual check, download progress, and **Quit and install** in Settings → Updates.
 

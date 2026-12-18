@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { LyricsSyncerUpdate } from '../shared/lyricsSyncer';
+import type { UpdateState } from '../shared/updater';
 
 contextBridge.exposeInMainWorld('api', {
   settings: {
@@ -26,6 +27,20 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('lyrics-syncer:update', listener);
       return () => {
         ipcRenderer.removeListener('lyrics-syncer:update', listener);
+      };
+    },
+  },
+  updater: {
+    getState: () => ipcRenderer.invoke('updater:state'),
+    check: () => ipcRenderer.invoke('updater:check'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    onState: (callback: (state: UpdateState) => void) => {
+      const listener = (_event: unknown, state: UpdateState) => {
+        callback(state);
+      };
+      ipcRenderer.on('updater:state', listener);
+      return () => {
+        ipcRenderer.removeListener('updater:state', listener);
       };
     },
   },

@@ -10,6 +10,7 @@ import {
 } from './store';
 import { LyricsSyncerClient } from './lyricsSyncerClient';
 import { LyricsSyncerService } from './lyricsSyncerService';
+import { checkForUpdates, getUpdateState, quitAndInstallUpdate } from './updater';
 import type {
   LyricsSyncerStartOptions,
   LyricsSyncerUpdate,
@@ -61,6 +62,12 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('settings:get', () => getSettings());
   ipcMain.handle('settings:set', (_event, partial) => setSettings(partial));
   ipcMain.handle('settings:clear', () => clearSettings());
+
+  ipcMain.handle('updater:state', () => getUpdateState());
+  ipcMain.handle('updater:check', () => checkForUpdates());
+  ipcMain.handle('updater:install', () => {
+    quitAndInstallUpdate();
+  });
 
   ipcMain.handle(
     'lyrics-syncer:start',

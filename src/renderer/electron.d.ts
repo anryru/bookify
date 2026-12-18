@@ -5,6 +5,7 @@ import type {
   LyricsSyncerTestResult,
   LyricsSyncerUpdate,
 } from '../shared/lyricsSyncer';
+import type { UpdateState } from '../shared/updater';
 
 declare global {
   namespace React {
@@ -35,6 +36,12 @@ declare global {
         testConnection: () => Promise<LyricsSyncerTestResult>;
         setApiKey: (apiKey: string) => Promise<void>;
         onUpdate: (callback: (update: LyricsSyncerUpdate) => void) => () => void;
+      };
+      updater: {
+        getState: () => Promise<UpdateState>;
+        check: () => Promise<void>;
+        install: () => Promise<void>;
+        onState: (callback: (state: UpdateState) => void) => () => void;
       };
     };
     electron: {

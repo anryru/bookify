@@ -70,4 +70,38 @@ describe('preload lyrics syncer bridge', () => {
     unsubscribe();
     expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('lyrics-syncer:update', listener);
   });
+
+  it('exposes the updater bridge and forwards update state events', async () => {
+    await import('../../src/preload/index');
+    const updater = state.exposed.api.updater;
+
+    await updater.getState();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:state');
+
+    await updater.check();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:check');
+
+    await updater.install();
+    expect(state.ipcRenderer.invoke).toHaveBeenCalledWith('updater:install');
+
+    const callback = vi.fn();
+    const unsubscribe = updater.onState(callback);
+
+    expect(state.ipcRenderer.on).toHaveBeenCalledWith('updater:state', expect.any(Function));
+    const listener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'updater:state'
+    )![1];
+    const update = {
+      status: 'downloaded',
+      currentVersion: '0.1.4',
+      latestVersion: '0.1.5',
+      progress: 100,
+      error: null,
+    };
+    listener({}, update);
+    expect(callback).toHaveBeenCalledWith(update);
+
+    unsubscribe();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('updater:state', listener);
+  });
 });

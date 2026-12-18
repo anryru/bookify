@@ -4,9 +4,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import type { DesignId } from '../../theme/ThemeContext';
 import { DesignPreview } from '../DesignSettings/DesignPreview';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { PlaybackRate } from '../../context/PlayerContext';
 import { PLAYBACK_RATES } from '../../context/PlayerContext';
+import type { UpdateState } from '../../../shared/updater';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -18,6 +19,29 @@ export function SettingsPage() {
   const [syncerKeySaved, setSyncerKeySaved] = useState(false);
   const [syncerTesting, setSyncerTesting] = useState(false);
   const [syncerTestResult, setSyncerTestResult] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
+
+  useEffect(() => {
+    const api = window.api?.updater;
+    if (!api) return;
+
+    let cancelled = false;
+    api.getState()
+      .then((state) => {
+        if (!cancelled) setUpdateState(state);
+      })
+      .catch(() => {});
+
+    const unsubscribe = api.onState((state) => {
+      if (!cancelled) setUpdateState(state);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, []);
 
   if (isLoading) {
     return (
@@ -178,6 +202,23 @@ export function SettingsPage() {
     }
   };
 
+  const handleCheckForUpdates = async () => {
+    const api = window.api?.updater;
+    if (!api) return;
+    setUpdateBusy(true);
+    try {
+      await api.check();
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    const api = window.api?.updater;
+    if (!api) return;
+    await api.install();
+  };
+
   const handleTestSyncer = async () => {
     if (!window.api.lyricsSyncer) return;
     setSyncerTesting(true);
@@ -193,6 +234,35 @@ export function SettingsPage() {
       setSyncerTesting(false);
     }
   };
+
+  const updateStatus = updateState?.status ?? 'idle';
+  const updateVersion = updateState?.latestVersion || updateState?.currentVersion || '';
+  const updateInProgress =
+    updateBusy ||
+    updateStatus === 'checking' ||
+    updateStatus === 'downloading' ||
+    updateStatus === 'available';
+  const updateApiAvailable = !!window.api?.updater;
+  const updateProgress = updateState?.progress ?? 0;
+
+  let updateStatusText = t('settings.updatesIdle');
+  if (updateStatus === 'checking') {
+    updateStatusText = t('settings.updatesChecking');
+  } else if (updateStatus === 'available') {
+    updateStatusText = t('settings.updateAvailable', { version: updateVersion });
+  } else if (updateStatus === 'downloading') {
+    updateStatusText = t('settings.updatesDownloadingProgress', {
+      percent: Math.round(updateProgress),
+    });
+  } else if (updateStatus === 'downloaded') {
+    updateStatusText = t('settings.updateReady', { version: updateVersion });
+  } else if (updateStatus === 'not-available') {
+    updateStatusText = t('settings.updateLatest');
+  } else if (updateStatus === 'error') {
+    updateStatusText = t('settings.updateFailed');
+  } else if (updateStatus === 'disabled') {
+    updateStatusText = t('settings.updatesDisabled');
+  }
 
   return (
     <div style={PAGE_STYLE}>
@@ -407,6 +477,86 @@ export function SettingsPage() {
                   ? t('settings.lyricsSyncerTestOk')
                   : t('settings.lyricsSyncerTestError')}
               </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* UPDATES */}
+      <div style={SECTION_STYLE}>
+        <h3 style={SECTION_TITLE_STYLE}>{t('settings.updates')}</h3>
+        <div style={CARD_STYLE}>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.currentVersion')}</span>
+            <span style={VALUE_STYLE}>{updateState?.currentVersion || '—'}</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span
+              style={{
+                ...VALUE_STYLE,
+                textAlign: 'left',
+                color:
+                  updateStatus === 'error'
+                    ? theme.colors.danger
+                    : updateStatus === 'downloaded'
+                      ? theme.colors.accent
+                      : theme.colors.textSecondary,
+              }}
+            >
+              {updateStatusText}
+            </span>
+            {updateStatus === 'error' && updateState?.error && (
+              <span style={{ ...VALUE_STYLE, textAlign: 'left', color: theme.colors.danger }}>
+                {updateState.error}
+              </span>
+            )}
+            {updateStatus === 'downloading' && (
+              <div
+                style={{
+                  height: 6,
+                  backgroundColor: theme.colors.bgInput,
+                  borderRadius: 3,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(0, Math.min(100, updateProgress))}%`,
+                    height: '100%',
+                    backgroundColor: theme.colors.accent,
+                    transition: 'width 0.2s',
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <div style={ROW_STYLE}>
+            <span style={{ ...SUB_LABEL_STYLE, marginTop: 0 }}>
+              {updateStatus === 'downloaded'
+                ? t('settings.updateQuitNote')
+                : t('settings.updateHint')}
+            </span>
+            {updateStatus === 'downloaded' ? (
+              <button
+                type="button"
+                style={BUTTON_STYLE}
+                onClick={() => {
+                  void handleInstallUpdate();
+                }}
+              >
+                {t('settings.quitToInstall')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                style={BUTTON_STYLE}
+                disabled={!updateApiAvailable || updateInProgress || updateStatus === 'disabled'}
+                onClick={() => {
+                  void handleCheckForUpdates();
+                }}
+              >
+                {t('settings.checkForUpdates')}
+              </button>
             )}
           </div>
         </div>

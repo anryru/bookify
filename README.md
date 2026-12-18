@@ -96,6 +96,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.
 - Global media keys for Play/Pause, Next, and Previous where the desktop environment allows registering them.
 - Native window controls and persistent playback settings.
+- Auto-updates from GitHub Releases, with a manual check, download progress, and **Quit and install** in Settings → Updates.
 
 ![Sleep timer menu in the player](docs/screenshots/sleep-timer.png)
 

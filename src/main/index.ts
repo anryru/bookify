@@ -18,6 +18,11 @@ if (process.env.BOOKIFY_E2E_USER_DATA) {
   app.setPath('sessionData', process.env.BOOKIFY_E2E_USER_DATA)
 }
 
+// GSMTC on Windows uses the AppUserModelID to identify the media application.
+if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') {
+  app.setAppUserModelId('com.bookify.app')
+}
+
 let mainWindow: BrowserWindow | null = null
 
 function createWindow(): void {

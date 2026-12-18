@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   windows: [] as any[],
+  app: null as any,
   appHandlers: new Map<string, Function[]>(),
   isPackaged: true,
   updater: {
@@ -59,7 +60,9 @@ vi.mock('electron', () => {
     getPath: vi.fn(() => '/tmp/bookify'),
     getVersion: vi.fn(() => '0.1.1'),
     getLocale: vi.fn(() => 'en-US'),
+    setAppUserModelId: vi.fn(),
   };
+  state.app = app;
 
   const ipcMain = {
     on: vi.fn(),
@@ -119,6 +122,11 @@ describe('auto-update startup', () => {
     expect(state.updater.autoInstallOnAppQuit).toBe(true);
     expect(state.updater.downloadUpdate).not.toHaveBeenCalled();
     expect(state.updater.on).toHaveBeenCalledWith('error', expect.any(Function));
+    if (process.platform === 'win32') {
+      expect(state.app.setAppUserModelId).toHaveBeenCalledWith('com.bookify.app');
+    } else {
+      expect(state.app.setAppUserModelId).not.toHaveBeenCalled();
+    }
   });
 
   it('does not touch the updater in development', async () => {

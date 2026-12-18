@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { PlayerProvider } from './context/PlayerContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
+import { MediaSessionBridge } from './components/MediaSessionBridge';
 import AppLayout from './components/Layout/AppLayout';
 import { BookFooter } from './theme/book/BookFooter';
 import { PlayerBar } from './components/Player/PlayerBar';
@@ -323,6 +324,7 @@ export default function App() {
     <AuthProvider>
       <SettingsProvider>
         <PlayerProvider>
+          <MediaSessionBridge />
           <LibraryProvider>
             <StatsProvider>
               <AppContent />

@@ -92,6 +92,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 ## Desktop integration
 
 - Sleep timer with 5, 10, 15, 30, 45, and 60 minute presets, or end of the current chapter.
+- System media controls on Windows, macOS, and Linux with book/chapter metadata, cover art, playback progress, and chapter navigation.
 - System tray icon with Show, Play/Pause, Next chapter, Previous chapter, and Quit actions.
 - Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.
 - Global media keys for Play/Pause, Next, and Previous where the desktop environment allows registering them.

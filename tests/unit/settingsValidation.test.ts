@@ -14,6 +14,7 @@ describe('settings patch validation', () => {
       epubFontSize: 20,
       epubLineHeight: 1.6,
       epubTheme: 'dark',
+      loadingAnimation: 'shelf',
       theme: 'system',
       design: 'grimoire',
       language: 'ru',
@@ -36,6 +37,7 @@ describe('settings patch validation', () => {
     expect(isValidSettingsPatch({ epubFontSize: 8 })).toBe(false);
     expect(isValidSettingsPatch({ epubLineHeight: 3 })).toBe(false);
     expect(isValidSettingsPatch({ epubTheme: 'blue' })).toBe(false);
+    expect(isValidSettingsPatch({ loadingAnimation: 'spin' })).toBe(false);
     expect(isValidSettingsPatch({ bookLyricsPath: 42 })).toBe(false);
     expect(isValidSettingsPatch({ lyricsSyncerAutoGenerate: 'yes' })).toBe(false);
     expect(isValidSettingsPatch(null)).toBe(false);

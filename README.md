@@ -91,6 +91,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Library filters by listening status and sorts by title, author, series, date added, or progress, with ascending/descending order.
 - Daily and yearly listening goals with progress cards, plus series and author progress bars.
 - EPUB reader with font, size, line-height, and theme controls, full-book search, and a Continue Reading shelf.
+- Three book-themed loading animations (Shuffle, Shelf, Stack), selectable in Settings.
 
 ## Desktop integration
 

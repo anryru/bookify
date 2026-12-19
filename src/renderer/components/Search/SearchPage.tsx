@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { BookLoader } from '../BookLoader';
 import { SeriesCover } from '../Series/SeriesCover';
 import type { LibraryItem, Series, Author, Narrator } from '../../types/abs';
 
@@ -247,9 +248,9 @@ export function SearchPage({ onBookClick, onSeriesClick, onAuthorClick, onNarrat
       )}
 
       {normalizedQuery && totalResults === 0 && isSearching && (
-        <p style={{ color: theme.colors.textFaint, fontSize: theme.fonts.sizeMd, textAlign: 'center', marginTop: 40 }}>
-          {t('common.loading')}
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
+          <BookLoader size="sm" />
+        </div>
       )}
 
       {normalizedQuery && totalResults === 0 && !isSearching && (

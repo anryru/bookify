@@ -6,6 +6,7 @@ import type { LibraryItem } from '../../types/abs';
 import { useTheme } from '../../theme/ThemeContext';
 import { useSettings } from '../../context/SettingsContext';
 import { BookCard } from './BookCard';
+import { BookLoader } from '../BookLoader';
 
 const CARDS_PER_ROW = 6;
 const VISIBLE_ROWS = 5;
@@ -178,11 +179,7 @@ export function BookList({
         </div>
         {infiniteScroll && (
           <div ref={sentinelRef} style={{ display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
-            {loadingMore && (
-              <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
-                {t('common.loading')}
-              </span>
-            )}
+            {loadingMore && <BookLoader size="sm" />}
           </div>
         )}
       </div>
@@ -294,11 +291,7 @@ export function BookList({
       {/* Infinite scroll sentinel + loading indicator */}
       {infiniteScroll && (
         <div ref={sentinelRef} style={{ display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
-          {loadingMore && (
-            <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
-              {t('common.loading')}
-            </span>
-          )}
+          {loadingMore && <BookLoader size="sm" />}
         </div>
       )}
     </div>

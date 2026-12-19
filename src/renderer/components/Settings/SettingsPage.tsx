@@ -4,11 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 
 import { DesignPreview } from '../DesignSettings/DesignPreview';
+import { BookLoader } from '../BookLoader';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { PlaybackRate } from '../../context/PlayerContext';
 import { PLAYBACK_RATES } from '../../context/PlayerContext';
 import type { UpdateState } from '../../../shared/updater';
-import type { EpubFont, EpubTheme } from '../../../shared/settings';
+import type { EpubFont, EpubTheme, LoadingAnimation } from '../../../shared/settings';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -44,11 +45,7 @@ export function SettingsPage() {
   }, []);
 
   if (isLoading) {
-    return (
-      <div style={{ padding: '24px 32px', color: theme.colors.textMuted }}>
-        {t('common.loading')}
-      </div>
-    );
+    return <BookLoader size="lg" centered />;
   }
 
   const volumePercent = Math.round(settings.volume * 100);
@@ -520,6 +517,19 @@ export function SettingsPage() {
               style={SELECT_STYLE}>
               <option value="comfortable">{t('settings.gridDensityComfortable')}</option>
               <option value="compact">{t('settings.gridDensityCompact')}</option>
+            </select>
+          </div>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.loadingAnimation')}</span>
+            <select
+              aria-label={t('settings.loadingAnimation')}
+              value={settings.loadingAnimation}
+              onChange={(e) => updateSettings({ loadingAnimation: e.target.value as LoadingAnimation })}
+              style={SELECT_STYLE}
+            >
+              <option value="shuffle">{t('settings.loadingAnimationShuffle')}</option>
+              <option value="shelf">{t('settings.loadingAnimationShelf')}</option>
+              <option value="stack">{t('settings.loadingAnimationStack')}</option>
             </select>
           </div>
           <div style={ROW_STYLE}>

@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { BookLoader } from '../BookLoader';
 import { prepareGroupBooks } from '../../utils/groupBooks';
 import type { Narrator, LibraryItem } from '../../types/abs';
 
@@ -149,7 +150,9 @@ export function NarratorDetail({ narrator, onBack, onBookClick }: NarratorDetail
         </div>
       </div>
       {isLoadingBooks ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>{t('common.loading')}</p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <BookLoader size="md" />
+        </div>
       ) : (
         <BookList books={narratorBooks} onBookClick={onBookClick} />
       )}

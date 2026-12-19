@@ -6,6 +6,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { BookLoader } from '../BookLoader';
 import { prepareGroupBooks } from '../../utils/groupBooks';
 import { buildMediaProgressMap, calculateCollectionProgress } from '../../utils/collectionProgress';
 import type { Author, LibraryItem } from '../../types/abs';
@@ -168,7 +169,9 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
         </div>
       </div>
       {isLoadingBooks ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>{t('common.loading')}</p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <BookLoader size="md" />
+        </div>
       ) : (
         <BookList books={authorBooks} onBookClick={onBookClick} />
       )}

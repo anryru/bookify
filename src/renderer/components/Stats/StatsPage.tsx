@@ -4,6 +4,7 @@ import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { BookLoader } from '../BookLoader';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
 import type { ListeningSession } from '../../services/absClient';
@@ -377,11 +378,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   }, [client, onBookClick]);
 
   if (loading) {
-    return (
-      <div style={PAGE_STYLE}>
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeLg }}>{t('common.loading')}</p>
-      </div>
-    );
+    return <BookLoader size="lg" centered />;
   }
 
   if (error) {

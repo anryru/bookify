@@ -1,5 +1,6 @@
 export type EpubFont = 'serif' | 'sans' | 'mono';
 export type EpubTheme = 'light' | 'sepia' | 'dark';
+export type LoadingAnimation = 'shuffle' | 'shelf' | 'stack';
 
 export interface AppSettings {
   volume: number;
@@ -12,6 +13,7 @@ export interface AppSettings {
   epubFontSize: number;
   epubLineHeight: number;
   epubTheme: EpubTheme;
+  loadingAnimation: LoadingAnimation;
   theme: 'dark' | 'light' | 'system';
   design: 'obsidian' | 'grimoire';
   language: 'en' | 'ru';
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   epubFontSize: 18,
   epubLineHeight: 1.8,
   epubTheme: 'sepia',
+  loadingAnimation: 'shuffle',
   theme: 'dark',
   design: 'obsidian',
   language: 'en',
@@ -79,6 +82,9 @@ export function isValidSettingsPatch(value: unknown): value is Partial<AppSettin
         break;
       case 'epubTheme':
         if (entry !== 'light' && entry !== 'sepia' && entry !== 'dark') return false;
+        break;
+      case 'loadingAnimation':
+        if (entry !== 'shuffle' && entry !== 'shelf' && entry !== 'stack') return false;
         break;
       case 'theme':
         if (entry !== 'dark' && entry !== 'light' && entry !== 'system') return false;

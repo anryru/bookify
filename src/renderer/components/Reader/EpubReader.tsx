@@ -27,6 +27,7 @@ import { buildReaderDocument } from './epub/epubDocument';
 import { EpubTocTree } from './epub/EpubTocTree';
 import { getEpubReaderDisplaySettings } from './epub/epubReaderSettings';
 import { findTextMatches, htmlToPlainText } from './epub/epubSearch';
+import { BookLoader } from '../BookLoader';
 
 interface EpubSearchResult {
   section: number;
@@ -655,16 +656,11 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
     <div style={{ width: '100%', height: '100%', background: readerDisplay.background, position: 'relative' }}>
       {loading && (
         <div style={{
-          position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+          position: 'absolute', inset: 0, display: 'flex',
           alignItems: 'center', justifyContent: 'center',
-          background: readerDisplay.background, zIndex: 5, gap: 12, color: readerDisplay.muted,
+          background: readerDisplay.background, zIndex: 5,
         }}>
-          <div style={{
-            width: 32, height: 32, border: `3px solid ${readerDisplay.border}`,
-            borderTopColor: readerDisplay.muted, borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite',
-          }} />
-          Loading book...
+          <BookLoader size="lg" />
         </div>
       )}
       {readerHtml && (

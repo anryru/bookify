@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { BookLoader } from '../BookLoader';
 import { useContinueReadingBooks } from '../../hooks/useContinueReading';
 import type { LibraryItem } from '../../types/abs';
 
@@ -36,12 +37,7 @@ export function ContinueReadingPage({ onBookClick }: ContinueReadingPageProps) {
   };
 
   if (loadingBooks && readingBooks.length === 0) {
-    return (
-      <div style={{ padding: '24px 32px' }}>
-        <h1 style={titleStyle}>{t('sidebar.continueReading')}</h1>
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>{t('common.loading')}</p>
-      </div>
-    );
+    return <BookLoader size="lg" centered />;
   }
 
   return (

@@ -8,6 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { formatTime, formatDuration, formatSize } from '../../utils/formatTime';
 import type { LibraryItem, Chapter } from '../../types/abs';
 import { useBookmarkSync } from '../../hooks/useBookmarkSync';
+import { BookLoader } from '../BookLoader';
 
 const EpubReader = lazy(() => import('../Reader/EpubReader').then((module) => ({
   default: module.EpubReader,
@@ -178,7 +179,7 @@ export function BookDetail({ book, onBack, onAuthorClick, onNarratorClick, onSer
           ✕
         </button>
         <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '32px 36px' }}>
-          <Suspense fallback={<div style={{ color: theme.colors.textMuted }}>{t('common.loading')}</div>}>
+          <Suspense fallback={<BookLoader size="lg" centered />}>
             <EpubReader itemId={book.id} onClose={() => setShowReader(false)} />
           </Suspense>
         </div>

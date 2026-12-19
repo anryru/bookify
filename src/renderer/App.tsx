@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PlayerProvider } from './context/PlayerContext';
@@ -6,6 +6,7 @@ import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import { MediaSessionBridge } from './components/MediaSessionBridge';
 import { MiniPlayerBridge } from './components/MiniPlayerBridge';
+import { BookLoader } from './components/BookLoader';
 import AppLayout from './components/Layout/AppLayout';
 import { BookFooter } from './theme/book/BookFooter';
 import { PlayerBar } from './components/Player/PlayerBar';
@@ -24,6 +25,7 @@ import { NarratorsPage } from './components/Narrator/NarratorsPage';
 import { NarratorDetail } from './components/Narrator/NarratorDetail';
 import { StatsProvider } from './context/StatsContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
+import { LoadingAnimationProvider } from './context/LoadingAnimationContext';
 import { ThemeProvider, type ThemeMode } from './theme/ThemeContext';
 import './i18n';
 import type { LibraryItem, Series, Collection, Author, Narrator } from './types/abs';
@@ -40,6 +42,15 @@ const StatsPage = lazy(() => import('./components/Stats/StatsPage').then((module
 const SettingsPage = lazy(() => import('./components/Settings/SettingsPage').then((module) => ({
   default: module.SettingsPage,
 })));
+
+function LoadingAnimationRoot({ children }: { children: ReactNode }) {
+  const { settings } = useSettings();
+  return (
+    <LoadingAnimationProvider value={settings.loadingAnimation ?? 'shuffle'}>
+      {children}
+    </LoadingAnimationProvider>
+  );
+}
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -66,7 +77,7 @@ function AppContent() {
         display: 'flex', justifyContent: 'center', alignItems: 'center',
         height: '100vh', background: 'var(--theme-bg, #121212)', color: 'var(--theme-text, #fff)',
       }}>
-        Loading...
+        <BookLoader size="lg" centered />
       </div>
     );
   }
@@ -223,7 +234,7 @@ function AppContent() {
   const themeMode: ThemeMode = settings.theme ?? 'dark';
 
   const content = (
-    <Suspense fallback={<div style={{ padding: 40, color: 'var(--theme-text-muted, #aaa)', textAlign: 'center' }}>{t('common.loading')}</div>}>
+    <Suspense fallback={<BookLoader size="lg" centered />}>
       {libraryError && (
         <div
           role="alert"
@@ -312,6 +323,7 @@ export default function App() {
     <GlobalDragDropGuard />
     <AuthProvider>
       <SettingsProvider>
+        <LoadingAnimationRoot>
         <PlayerProvider>
           <MediaSessionBridge />
           <MiniPlayerBridge />
@@ -321,6 +333,7 @@ export default function App() {
             </StatsProvider>
           </LibraryProvider>
         </PlayerProvider>
+        </LoadingAnimationRoot>
       </SettingsProvider>
     </AuthProvider>
     </>

@@ -5,6 +5,7 @@ import { useLibrary } from '../../context/LibraryContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
+import { BookLoader } from '../BookLoader';
 import {
   filterAndSortBooks,
   resolveBookProgress,
@@ -102,6 +103,10 @@ export function LibraryPage({ onBookClick }: LibraryPageProps) {
     cursor: 'pointer',
   };
 
+  if (loadingBooks && books.length === 0) {
+    return <BookLoader size="lg" centered />;
+  }
+
   return (
     <div style={ROOT_STYLE}>
       <h1 style={TITLE_STYLE}>{t('sidebar.library')}</h1>
@@ -146,20 +151,14 @@ export function LibraryPage({ onBookClick }: LibraryPageProps) {
         </button>
       </div>
 
-      {loadingBooks && books.length === 0 ? (
-        <p style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeMd }}>
-          {t('common.loading')}
-        </p>
-      ) : (
-        <BookList
-          books={visibleBooks}
-          onBookClick={onBookClick}
-          infiniteScroll
-          hasMore={hasMoreBooks}
-          loadingMore={loadingMore}
-          onLoadMore={loadMoreBooks}
-        />
-      )}
+      <BookList
+        books={visibleBooks}
+        onBookClick={onBookClick}
+        infiniteScroll
+        hasMore={hasMoreBooks}
+        loadingMore={loadingMore}
+        onLoadMore={loadMoreBooks}
+      />
     </div>
   );
 }

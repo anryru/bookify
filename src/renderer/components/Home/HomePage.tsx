@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useLibrary } from '../../context/LibraryContext';
 import { BookList } from '../Book/BookList';
+import { useContinueReadingBooks } from '../../hooks/useContinueReading';
 import type { LibraryItem } from '../../types/abs';
 
 interface HomePageProps {
@@ -10,12 +11,13 @@ interface HomePageProps {
 export function HomePage({ onBookClick }: HomePageProps) {
   const { t } = useTranslation();
   const { inProgress, recentlyAdded, loadingBooks, hasMoreBooks, loadingMore, loadMoreBooks } = useLibrary();
+  const continueReading = useContinueReadingBooks();
 
   if (loadingBooks) {
     return <p>{t('home.loading')}</p>;
   }
 
-  const hasContent = inProgress.length > 0 || recentlyAdded.length > 0;
+  const hasContent = inProgress.length > 0 || continueReading.length > 0 || recentlyAdded.length > 0;
 
   if (!hasContent) {
     return (
@@ -29,6 +31,12 @@ export function HomePage({ onBookClick }: HomePageProps) {
         <section>
           <h2>{t('home.continueListening')}</h2>
           <BookList books={inProgress} onBookClick={onBookClick} />
+        </section>
+      )}
+      {continueReading.length > 0 && (
+        <section>
+          <h2>{t('home.continueReading')}</h2>
+          <BookList books={continueReading} onBookClick={onBookClick} progressMode="ebook" />
         </section>
       )}
       {recentlyAdded.length > 0 && (

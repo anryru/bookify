@@ -10,9 +10,10 @@ interface BookCardProps {
   book: LibraryItem;
   onClick?: () => void;
   bookNumber?: number | string;
+  progressMode?: 'audio' | 'ebook';
 }
 
-export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
+export function BookCard({ book, onClick, bookNumber, progressMode = 'audio' }: BookCardProps) {
   const { t } = useTranslation();
   const { client } = useAuth();
   const { playBook, togglePlay, currentBook, isPlaying, sessionId } = usePlayerPlayback();
@@ -27,6 +28,12 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
     ?? (book.narrators?.length ? book.narrators.join(', ') : undefined)
     ?? (book.media.metadata?.narrators?.length ? book.media.metadata.narrators.join(', ') : undefined);
   const seriesInfo = book.series?.[0] ?? book.media.metadata?.series?.[0];
+  const progressValue = progressMode === 'ebook'
+    ? progress?.ebookProgress
+    : progress?.progress;
+  const showProgress = progressMode === 'ebook'
+    ? typeof progressValue === 'number' && Number.isFinite(progressValue)
+    : !!progress;
 
   const isCurrentBook = currentBook?.id === book.id;
   const canTogglePlayback = isCurrentBook && !!sessionId;
@@ -219,14 +226,14 @@ export function BookCard({ book, onClick, bookNumber }: BookCardProps) {
       )}
 
       {/* Progress bar */}
-      {progress && (
+      {showProgress && (
         <div style={{
           width: '100%', height: isGrimoire ? 2 : 3,
           backgroundColor: theme.colors.borderLight,
           borderRadius: 2, marginTop: 8, overflow: 'hidden',
         }}>
           <div style={{
-            width: `${Math.min(progress.progress * 100, 100)}%`,
+            width: `${Math.min(Math.max(0, progressValue ?? 0) * 100, 100)}%`,
             height: '100%',
             backgroundColor: theme.colors.accent,
             borderRadius: 2,

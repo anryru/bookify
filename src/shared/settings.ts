@@ -1,8 +1,17 @@
+export type EpubFont = 'serif' | 'sans' | 'mono';
+export type EpubTheme = 'light' | 'sepia' | 'dark';
+
 export interface AppSettings {
   volume: number;
   defaultPlaybackRate: number;
   progressMode: 'book' | 'chapter';
   smartRewind: boolean;
+  dailyGoalMinutes: number;
+  yearlyGoalHours: number;
+  epubFont: EpubFont;
+  epubFontSize: number;
+  epubLineHeight: number;
+  epubTheme: EpubTheme;
   theme: 'dark' | 'light' | 'system';
   design: 'obsidian' | 'grimoire';
   language: 'en' | 'ru';
@@ -17,6 +26,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultPlaybackRate: 1.0,
   progressMode: 'book',
   smartRewind: true,
+  dailyGoalMinutes: 30,
+  yearlyGoalHours: 100,
+  epubFont: 'serif',
+  epubFontSize: 18,
+  epubLineHeight: 1.8,
+  epubTheme: 'sepia',
   theme: 'dark',
   design: 'obsidian',
   language: 'en',
@@ -46,6 +61,24 @@ export function isValidSettingsPatch(value: unknown): value is Partial<AppSettin
         break;
       case 'smartRewind':
         if (typeof entry !== 'boolean') return false;
+        break;
+      case 'dailyGoalMinutes':
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 0 || entry > 1440) return false;
+        break;
+      case 'yearlyGoalHours':
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 0 || entry > 10000) return false;
+        break;
+      case 'epubFont':
+        if (entry !== 'serif' && entry !== 'sans' && entry !== 'mono') return false;
+        break;
+      case 'epubFontSize':
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 12 || entry > 32) return false;
+        break;
+      case 'epubLineHeight':
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 1.2 || entry > 2.4) return false;
+        break;
+      case 'epubTheme':
+        if (entry !== 'light' && entry !== 'sepia' && entry !== 'dark') return false;
         break;
       case 'theme':
         if (entry !== 'dark' && entry !== 'light' && entry !== 'system') return false;

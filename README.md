@@ -88,6 +88,9 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - English and Russian localization with live language switching.
 - Collapsible right sidebar with Chapters and Lyrics tabs.
 - Configurable grid density and audiobook text folder.
+- Library filters by listening status and sorts by title, author, series, date added, or progress, with ascending/descending order.
+- Daily and yearly listening goals with progress cards, plus series and author progress bars.
+- EPUB reader with font, size, line-height, and theme controls, full-book search, and a Continue Reading shelf.
 
 ## Desktop integration
 

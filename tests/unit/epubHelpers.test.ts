@@ -53,4 +53,31 @@ describe('EPUB helper modules', () => {
     expect(document).not.toContain('Chapter 2');
     expect(document).toContain('bookify-epub-request-section');
   });
+
+  it('applies reader font, line height, and theme settings through CSS variables', () => {
+    const document = buildReaderDocument({
+      hrefs: ['OEBPS/text/chapter1.xhtml'],
+      initialSectionHtml: '<p>Chapter 1</p>',
+      itemId: 'book-1',
+      initialSection: 0,
+      initialScrollTop: 0,
+      settings: {
+        fontFamily: 'Georgia, serif',
+        fontSize: 22,
+        lineHeight: 1.6,
+        background: '#181818',
+        text: '#dddddd',
+        toolbar: '#242424',
+        border: '#3a3a3a',
+        muted: '#999999',
+      },
+    });
+
+    expect(document).toContain('--reader-font: Georgia, serif;');
+    expect(document).toContain('--reader-font-size: 22px;');
+    expect(document).toContain('--reader-line-height: 1.6;');
+    expect(document).toContain('--reader-bg: #181818;');
+    expect(document).toContain('bookify-epub-settings');
+    expect(document).toContain('applyReaderSettings');
+  });
 });

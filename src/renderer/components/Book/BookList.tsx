@@ -24,6 +24,7 @@ interface BookListProps {
   hasMore?: boolean;
   loadingMore?: boolean;
   onLoadMore?: () => void;
+  progressMode?: 'audio' | 'ebook';
 }
 
 export function BookList({
@@ -36,6 +37,7 @@ export function BookList({
   hasMore,
   loadingMore,
   onLoadMore,
+  progressMode,
 }: BookListProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -170,8 +172,19 @@ export function BookList({
 
   if (books.length === 0) {
     return (
-      <div style={{ padding: '40px 0', color: theme.colors.textFaint, textAlign: 'center', fontSize: theme.fonts.sizeMd }}>
-        {t('common.noItems')}
+      <div ref={listRef}>
+        <div style={{ padding: '40px 0', color: theme.colors.textFaint, textAlign: 'center', fontSize: theme.fonts.sizeMd }}>
+          {loadingMore ? '' : t('common.noItems')}
+        </div>
+        {infiniteScroll && (
+          <div ref={sentinelRef} style={{ display: 'flex', justifyContent: 'center', padding: '24px 0' }}>
+            {loadingMore && (
+              <span style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
+                {t('common.loading')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -215,6 +228,7 @@ export function BookList({
                       book={book}
                       onClick={onBookClick ? () => onBookClick(book) : undefined}
                       bookNumber={getBookNumber?.(book, rowStart + columnIndex)}
+                      progressMode={progressMode}
                     />
                   ))}
                 </div>
@@ -230,6 +244,7 @@ export function BookList({
               book={book}
               onClick={onBookClick ? () => onBookClick(book) : undefined}
               bookNumber={getBookNumber?.(book, paginate ? page * PAGE_SIZE + i : i)}
+              progressMode={progressMode}
             />
           ))}
         </div>

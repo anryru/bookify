@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 import { useTheme } from '../../theme/ThemeContext';
 import type { CSSProperties } from 'react';
 import type { LibraryItem } from '../../types/abs';
@@ -26,6 +27,7 @@ import {
   hashString,
   isInPeriod,
 } from './statsUtils';
+import { calculateGoalProgress } from './goalUtils';
 
 type Tab = 'week' | 'month' | 'year';
 
@@ -37,6 +39,7 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
   const { t } = useTranslation();
   const { stats, loading, error, refresh } = useStats();
   const { client } = useAuth();
+  const { settings } = useSettings();
   const theme = useTheme();
 
   const TITLE_STYLE: CSSProperties = {
@@ -276,6 +279,24 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
     };
   }, [stats, now]);
 
+  const dailyGoal = useMemo(
+    () => calculateGoalProgress(stats?.today ?? 0, settings.dailyGoalMinutes * 60),
+    [stats?.today, settings.dailyGoalMinutes]
+  );
+
+  const yearlyGoal = useMemo(
+    () => calculateGoalProgress(yearData?.totalSeconds ?? 0, settings.yearlyGoalHours * 3600),
+    [yearData?.totalSeconds, settings.yearlyGoalHours]
+  );
+
+  const goalTrackStyle: CSSProperties = {
+    height: 4,
+    marginTop: 8,
+    borderRadius: 2,
+    backgroundColor: theme.colors.borderLight,
+    overflow: 'hidden',
+  };
+
   const [failedCoverIds, setFailedCoverIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
@@ -469,6 +490,27 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
       {activeTab === 'week' && weekData && (
         <>
           <div style={CARDS_ROW_STYLE}>
+            {settings.dailyGoalMinutes > 0 && (
+              <div style={CARD_STYLE}>
+                <div style={CARD_LABEL_STYLE}>{t('stats.dailyGoal')}</div>
+                <div style={CARD_VALUE_STYLE}>
+                  {formatMinutes(stats.today)} / {settings.dailyGoalMinutes}
+                </div>
+                <div style={CARD_SUB_STYLE}>
+                  {t('stats.minutes')} · {Math.round(dailyGoal.percent * 100)}%
+                </div>
+                <div
+                  style={goalTrackStyle}
+                  role="progressbar"
+                  aria-label={t('stats.dailyGoal')}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(dailyGoal.percent * 100)}
+                >
+                  <div style={{ width: `${dailyGoal.percent * 100}%`, height: '100%', backgroundColor: theme.colors.accent }} />
+                </div>
+              </div>
+            )}
             <div style={CARD_STYLE}>
               <div style={CARD_LABEL_STYLE}>{t('stats.booksFinished')}</div>
               <div style={CARD_VALUE_STYLE}>{booksFinished}</div>
@@ -644,6 +686,27 @@ export function StatsPage({ onBookClick }: StatsPageProps) {
                   <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.bestMonth')}</div>
                   <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>{yearData.bestMonth}</div>
                 </div>
+                {settings.yearlyGoalHours > 0 && (
+                  <div>
+                    <div style={{ fontSize: theme.fonts.sizeXs, color: theme.colors.textMuted, textTransform: 'uppercase' as const }}>{t('stats.yearlyGoal')}</div>
+                    <div style={{ fontSize: theme.fonts.size2xl, fontWeight: 700, color: theme.colors.textSecondary }}>
+                      {Math.round(yearlyGoal.percent * 100)}%
+                    </div>
+                    <div style={{ fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted, marginTop: 4 }}>
+                      {formatHoursMin(yearData.totalSeconds, t)} / {settings.yearlyGoalHours}{t('time.hour')}
+                    </div>
+                    <div
+                      style={goalTrackStyle}
+                      role="progressbar"
+                      aria-label={t('stats.yearlyGoal')}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(yearlyGoal.percent * 100)}
+                    >
+                      <div style={{ width: `${yearlyGoal.percent * 100}%`, height: '100%', backgroundColor: theme.colors.accent }} />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

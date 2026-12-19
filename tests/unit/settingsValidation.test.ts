@@ -8,6 +8,12 @@ describe('settings patch validation', () => {
       volume: 0.5,
       progressMode: 'chapter',
       smartRewind: true,
+      dailyGoalMinutes: 45,
+      yearlyGoalHours: 120,
+      epubFont: 'sans',
+      epubFontSize: 20,
+      epubLineHeight: 1.6,
+      epubTheme: 'dark',
       theme: 'system',
       design: 'grimoire',
       language: 'ru',
@@ -24,6 +30,12 @@ describe('settings patch validation', () => {
     expect(isValidSettingsPatch({ volume: 'loud' })).toBe(false);
     expect(isValidSettingsPatch({ progressMode: 'chapterish' })).toBe(false);
     expect(isValidSettingsPatch({ smartRewind: 'yes' })).toBe(false);
+    expect(isValidSettingsPatch({ dailyGoalMinutes: -1 })).toBe(false);
+    expect(isValidSettingsPatch({ yearlyGoalHours: 'many' })).toBe(false);
+    expect(isValidSettingsPatch({ epubFont: 'comic' })).toBe(false);
+    expect(isValidSettingsPatch({ epubFontSize: 8 })).toBe(false);
+    expect(isValidSettingsPatch({ epubLineHeight: 3 })).toBe(false);
+    expect(isValidSettingsPatch({ epubTheme: 'blue' })).toBe(false);
     expect(isValidSettingsPatch({ bookLyricsPath: 42 })).toBe(false);
     expect(isValidSettingsPatch({ lyricsSyncerAutoGenerate: 'yes' })).toBe(false);
     expect(isValidSettingsPatch(null)).toBe(false);

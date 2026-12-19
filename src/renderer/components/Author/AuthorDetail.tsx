@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { BookList } from '../Book/BookList';
 import { prepareGroupBooks } from '../../utils/groupBooks';
+import { buildMediaProgressMap, calculateCollectionProgress } from '../../utils/collectionProgress';
 import type { Author, LibraryItem } from '../../types/abs';
 
 function AuthorAvatar({ author, size }: { author: Author; size: number }) {
@@ -47,11 +48,10 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
   const { client, user } = useAuth();
   const theme = useTheme();
 
-  const progressMap = useMemo(() => {
-    const m = new Map<string, LibraryItem['progress']>();
-    if (user?.mediaProgress) { for (const mp of user.mediaProgress) { m.set(mp.libraryItemId, mp); } }
-    return m;
-  }, [user]);
+  const progressMap = useMemo(
+    () => buildMediaProgressMap(user?.mediaProgress),
+    [user?.mediaProgress]
+  );
 
   const [remoteBooks, setRemoteBooks] = useState<LibraryItem[] | null>(null);
   const [loadingRemote, setLoadingRemote] = useState(true);
@@ -106,6 +106,10 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
   const isLoadingBooks = loadingRemote && authorBooks.length === 0;
 
   const authorBookIds = useMemo(() => new Set(authorBooks.map((b) => b.id)), [authorBooks]);
+  const authorProgress = useMemo(
+    () => calculateCollectionProgress(authorBooks, progressMap),
+    [authorBooks, progressMap]
+  );
   const isInAuthor = !!currentBook && authorBookIds.has(currentBook.id);
 
   const handlePlayAll = async () => {
@@ -122,6 +126,9 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
   const META_STYLE: CSSProperties = { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 };
   const TITLE_STYLE: CSSProperties = { fontSize: theme.fonts.size3xl, fontWeight: 700, margin: 0, color: theme.colors.textSecondary };
   const COUNT_STYLE: CSSProperties = { fontSize: theme.fonts.sizeMd, color: theme.colors.textMuted, margin: 0 };
+  const PROGRESS_WRAP_STYLE: CSSProperties = { width: 240, maxWidth: '100%' };
+  const PROGRESS_TRACK_STYLE: CSSProperties = { height: 4, marginTop: 8, borderRadius: 2, backgroundColor: theme.colors.borderLight, overflow: 'hidden' };
+  const PROGRESS_TEXT_STYLE: CSSProperties = { margin: '6px 0 0 0', fontSize: 11, color: theme.colors.textFaint };
   const PLAY_ALL_STYLE: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, backgroundColor: theme.colors.accent, color: theme.colors.accentText, border: 'none', borderRadius: 24, padding: '10px 24px', fontSize: theme.fonts.sizeMd, fontWeight: 600, cursor: 'pointer', marginTop: 8, alignSelf: 'flex-start' };
 
   return (
@@ -132,6 +139,29 @@ export function AuthorDetail({ author, onBack, onBookClick }: AuthorDetailProps)
         <div style={META_STYLE}>
           <h1 style={TITLE_STYLE}>{author.name}</h1>
           <p style={COUNT_STYLE}>{t('booksCount', { count: authorBookCount })}</p>
+          {authorProgress.startedBooks > 0 && (
+            <div style={PROGRESS_WRAP_STYLE}>
+              <div
+                style={PROGRESS_TRACK_STYLE}
+                role="progressbar"
+                aria-label={author.name}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(authorProgress.percent * 100)}
+              >
+                <div
+                  style={{
+                    width: `${authorProgress.percent * 100}%`,
+                    height: '100%',
+                    backgroundColor: theme.colors.accent,
+                  }}
+                />
+              </div>
+              <p style={PROGRESS_TEXT_STYLE}>
+                {authorProgress.finishedBooks}/{authorProgress.totalBooks} · {Math.round(authorProgress.percent * 100)}%
+              </p>
+            </div>
+          )}
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
             {isInAuthor && isPlaying ? `⏸ ${buttonLabel}` : `▶ ${buttonLabel}`}
           </button>

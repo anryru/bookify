@@ -8,6 +8,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { PlaybackRate } from '../../context/PlayerContext';
 import { PLAYBACK_RATES } from '../../context/PlayerContext';
 import type { UpdateState } from '../../../shared/updater';
+import type { EpubFont, EpubTheme } from '../../../shared/settings';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -121,6 +122,18 @@ export function SettingsPage() {
     outline: 'none',
     cursor: 'pointer',
     minWidth: 120,
+  };
+
+  const NUMBER_INPUT_STYLE: CSSProperties = {
+    backgroundColor: theme.colors.bgInput,
+    color: theme.colors.textPrimary,
+    border: 'none',
+    borderRadius: theme.radius.md,
+    padding: '8px 12px',
+    fontSize: theme.fonts.sizeMd,
+    outline: 'none',
+    width: 120,
+    textAlign: 'right',
   };
 
   const RANGE_STYLE: CSSProperties = {
@@ -355,6 +368,120 @@ export function SettingsPage() {
               type="checkbox"
               checked={settings.smartRewind !== false}
               onChange={(e) => updateSettings({ smartRewind: e.target.checked })}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* EPUB */}
+      <div style={SECTION_STYLE}>
+        <h3 style={SECTION_TITLE_STYLE}>{t('settings.epub')}</h3>
+        <div style={CARD_STYLE}>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.epubFont')}</span>
+            <select
+              aria-label={t('settings.epubFont')}
+              value={settings.epubFont}
+              onChange={(e) => updateSettings({ epubFont: e.target.value as EpubFont })}
+              style={SELECT_STYLE}
+            >
+              <option value="serif">{t('settings.epubFontSerif')}</option>
+              <option value="sans">{t('settings.epubFontSans')}</option>
+              <option value="mono">{t('settings.epubFontMono')}</option>
+            </select>
+          </div>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.epubFontSize')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'flex-end' }}>
+              <input
+                type="range"
+                min={12}
+                max={32}
+                step={1}
+                value={settings.epubFontSize}
+                aria-label={t('settings.epubFontSize')}
+                onChange={(e) => updateSettings({ epubFontSize: Number(e.target.value) })}
+                style={RANGE_STYLE}
+              />
+              <span style={RANGE_VALUE_STYLE}>{settings.epubFontSize}px</span>
+            </div>
+          </div>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.epubLineHeight')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'flex-end' }}>
+              <input
+                type="range"
+                min={1.2}
+                max={2.4}
+                step={0.1}
+                value={settings.epubLineHeight}
+                aria-label={t('settings.epubLineHeight')}
+                onChange={(e) => updateSettings({ epubLineHeight: Number(e.target.value) })}
+                style={RANGE_STYLE}
+              />
+              <span style={RANGE_VALUE_STYLE}>{settings.epubLineHeight}</span>
+            </div>
+          </div>
+          <div style={ROW_STYLE}>
+            <span style={LABEL_STYLE}>{t('settings.epubTheme')}</span>
+            <select
+              aria-label={t('settings.epubTheme')}
+              value={settings.epubTheme}
+              onChange={(e) => updateSettings({ epubTheme: e.target.value as EpubTheme })}
+              style={SELECT_STYLE}
+            >
+              <option value="light">{t('settings.epubThemeLight')}</option>
+              <option value="sepia">{t('settings.epubThemeSepia')}</option>
+              <option value="dark">{t('settings.epubThemeDark')}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* GOALS */}
+      <div style={SECTION_STYLE}>
+        <h3 style={SECTION_TITLE_STYLE}>{t('settings.goals')}</h3>
+        <div style={CARD_STYLE}>
+          <div style={ROW_STYLE}>
+            <div>
+              <span style={LABEL_STYLE}>{t('settings.dailyGoal')}</span>
+              <div style={SUB_LABEL_STYLE}>{t('settings.goalDisabledHint')}</div>
+            </div>
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              step={1}
+              value={settings.dailyGoalMinutes}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                updateSettings({
+                  dailyGoalMinutes: Math.max(0, Math.min(1440, Number.isFinite(next) ? next : 0)),
+                });
+              }}
+              style={NUMBER_INPUT_STYLE}
+              aria-label={t('settings.dailyGoal')}
+            />
+          </div>
+          <div style={ROW_STYLE}>
+            <div>
+              <span style={LABEL_STYLE}>{t('settings.yearlyGoal')}</span>
+              <div style={SUB_LABEL_STYLE}>{t('settings.goalDisabledHint')}</div>
+            </div>
+            <input
+              type="number"
+              min={0}
+              max={10000}
+              step={1}
+              value={settings.yearlyGoalHours}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                updateSettings({
+                  yearlyGoalHours: Math.max(0, Math.min(10000, Number.isFinite(next) ? next : 0)),
+                });
+              }}
+              style={NUMBER_INPUT_STYLE}
+              aria-label={t('settings.yearlyGoal')}
             />
           </div>
         </div>

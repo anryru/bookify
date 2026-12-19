@@ -7,6 +7,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { SeriesCover } from './SeriesCover';
 import { BookList } from '../Book/BookList';
 import type { Series, LibraryItem } from '../../types/abs';
+import { buildMediaProgressMap, calculateCollectionProgress } from '../../utils/collectionProgress';
 
 interface SeriesDetailProps {
   series: Series;
@@ -20,15 +21,10 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
   const { user } = useAuth();
   const theme = useTheme();
 
-  const progressMap = useMemo(() => {
-    const m = new Map<string, LibraryItem['progress']>();
-    if (user?.mediaProgress) {
-      for (const mp of user.mediaProgress) {
-        m.set(mp.libraryItemId, mp);
-      }
-    }
-    return m;
-  }, [user]);
+  const progressMap = useMemo(
+    () => buildMediaProgressMap(user?.mediaProgress),
+    [user?.mediaProgress]
+  );
 
   const getBookSequence = (book: LibraryItem): number => {
     const seq = book.series?.[0]?.sequence;
@@ -61,6 +57,11 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
           return aName.localeCompare(bName);
         }),
     [series.books, progressMap]
+  );
+
+  const seriesProgress = useMemo(
+    () => calculateCollectionProgress(sortedBooks, progressMap),
+    [sortedBooks, progressMap]
   );
 
   const seriesBookIds = useMemo(() => new Set(sortedBooks.map((b) => b.id)), [sortedBooks]);
@@ -110,6 +111,25 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
     fontSize: theme.fonts.sizeMd, color: theme.colors.textMuted, margin: 0,
   };
 
+  const PROGRESS_WRAP_STYLE: CSSProperties = {
+    width: 240,
+    maxWidth: '100%',
+  };
+
+  const PROGRESS_TRACK_STYLE: CSSProperties = {
+    height: 4,
+    marginTop: 8,
+    borderRadius: 2,
+    backgroundColor: theme.colors.borderLight,
+    overflow: 'hidden',
+  };
+
+  const PROGRESS_TEXT_STYLE: CSSProperties = {
+    margin: '6px 0 0 0',
+    fontSize: 11,
+    color: theme.colors.textFaint,
+  };
+
   const PLAY_ALL_STYLE: React.CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 8,
     backgroundColor: theme.colors.accent, color: theme.colors.accentText,
@@ -127,6 +147,29 @@ export function SeriesDetail({ series, onBack, onBookClick }: SeriesDetailProps)
         <div style={META_STYLE}>
           <h1 style={TITLE_STYLE}>{series.name}</h1>
           <p style={COUNT_STYLE}>{t('booksCount', { count: sortedBooks.length })}</p>
+          {seriesProgress.startedBooks > 0 && (
+            <div style={PROGRESS_WRAP_STYLE}>
+              <div
+                style={PROGRESS_TRACK_STYLE}
+                role="progressbar"
+                aria-label={series.name}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(seriesProgress.percent * 100)}
+              >
+                <div
+                  style={{
+                    width: `${seriesProgress.percent * 100}%`,
+                    height: '100%',
+                    backgroundColor: theme.colors.accent,
+                  }}
+                />
+              </div>
+              <p style={PROGRESS_TEXT_STYLE}>
+                {seriesProgress.finishedBooks}/{seriesProgress.totalBooks} · {Math.round(seriesProgress.percent * 100)}%
+              </p>
+            </div>
+          )}
           <button style={PLAY_ALL_STYLE} onClick={handlePlayAll}>
             {isInSeries && isPlaying ? `⏸ ${buttonLabel}` : `▶ ${buttonLabel}`}
           </button>

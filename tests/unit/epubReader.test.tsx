@@ -1,14 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const state = vi.hoisted(() => ({
   client: null as any,
   book: null as any,
+  settings: {
+    epubFont: 'serif',
+    epubFontSize: 18,
+    epubLineHeight: 1.8,
+    epubTheme: 'sepia',
+  },
+  updateSettings: vi.fn(),
 }));
 
 vi.mock('../../src/renderer/context/AuthContext', () => ({
   useAuth: () => ({ client: state.client }),
+}));
+
+vi.mock('../../src/renderer/context/SettingsContext', () => ({
+  useSettings: () => ({ settings: state.settings, updateSettings: state.updateSettings }),
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 vi.mock('epubjs', () => ({
@@ -25,9 +40,9 @@ const imageData: Record<string, string> = {
 
 const sectionContents: Record<string, string> = {
   'OEBPS/text/chapter1.xhtml':
-    '<html><body><img src="../images/cover.png"><img src="../images/my%20cover.png"></body></html>',
+    '<html><body><p>Alpha Beta</p><img src="../images/cover.png"><img src="../images/my%20cover.png"></body></html>',
   'OEBPS/text/sub/chapter2.xhtml':
-    '<html><body><img src="../images/cover.png"></body></html>',
+    '<html><body><p>Second chapter text</p><img src="../images/cover.png"></body></html>',
 };
 
 function makeBook() {
@@ -66,6 +81,13 @@ function makeBook() {
 describe('EpubReader resource resolution', () => {
   beforeEach(() => {
     state.book = makeBook();
+    state.settings = {
+      epubFont: 'serif',
+      epubFontSize: 18,
+      epubLineHeight: 1.8,
+      epubTheme: 'sepia',
+    };
+    state.updateSettings.mockReset();
     state.client = {
       serverUrl: 'http://abs.test',
       authToken: 'test-token',
@@ -142,5 +164,30 @@ describe('EpubReader resource resolution', () => {
         '*'
       );
     });
+  });
+
+  it('searches across the book and shows a matching snippet', async () => {
+    render(<EpubReader itemId="book-1" />);
+    await screen.findByTitle('E-book Reader');
+
+    fireEvent.click(screen.getByRole('button', { name: 'reader.search' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'reader.searchPlaceholder' }), {
+      target: { value: 'Beta' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'reader.searchAction' }));
+
+    expect(await screen.findByText('Beta')).toBeTruthy();
+  });
+
+  it('updates reading settings from the reader settings panel', async () => {
+    render(<EpubReader itemId="book-1" />);
+    await screen.findByTitle('E-book Reader');
+
+    fireEvent.click(screen.getByRole('button', { name: 'reader.settings' }));
+    fireEvent.change(screen.getByLabelText('settings.epubFont'), {
+      target: { value: 'sans' },
+    });
+
+    expect(state.updateSettings).toHaveBeenCalledWith({ epubFont: 'sans' });
   });
 });

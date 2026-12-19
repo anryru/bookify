@@ -177,7 +177,7 @@ describe('library infinite scroll', () => {
     observers.length = 0;
     fireEvent.click(screen.getByRole('button', { name: /sidebar.library/i }));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Library' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'sidebar.library' })).toBeTruthy();
     });
 
     expect(observers.length).toBeGreaterThan(0);

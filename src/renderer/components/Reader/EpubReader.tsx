@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 import { useTheme } from '../../theme/ThemeContext';
 import ePub from 'epubjs';
 import type { MediaProgress } from '../../types/abs';
+import type { EpubFont, EpubTheme } from '../../../shared/settings';
 import type {
   EpubBook,
   EpubFactory,
@@ -22,6 +25,44 @@ import {
 import { loadReadingProgress, saveReadingProgress } from './epub/epubProgress';
 import { buildReaderDocument } from './epub/epubDocument';
 import { EpubTocTree } from './epub/EpubTocTree';
+import { getEpubReaderDisplaySettings } from './epub/epubReaderSettings';
+import { findTextMatches, htmlToPlainText } from './epub/epubSearch';
+
+interface EpubSearchResult {
+  section: number;
+  sectionTitle: string;
+  occurrence: number;
+  snippet: string;
+  snippetMatchStart: number;
+  snippetMatchLength: number;
+}
+
+const MAX_SEARCH_RESULTS = 100;
+const MAX_MATCHES_PER_SECTION = 5;
+const EPUB_FONT_OPTIONS: Array<{ value: EpubFont; labelKey: string }> = [
+  { value: 'serif', labelKey: 'settings.epubFontSerif' },
+  { value: 'sans', labelKey: 'settings.epubFontSans' },
+  { value: 'mono', labelKey: 'settings.epubFontMono' },
+];
+const EPUB_THEME_OPTIONS: Array<{ value: EpubTheme; labelKey: string }> = [
+  { value: 'light', labelKey: 'settings.epubThemeLight' },
+  { value: 'sepia', labelKey: 'settings.epubThemeSepia' },
+  { value: 'dark', labelKey: 'settings.epubThemeDark' },
+];
+
+function buildSectionTitleMap(entries: EpubTocEntry[]): Map<number, string> {
+  const titles = new Map<number, string>();
+  const visit = (items: EpubTocEntry[]) => {
+    for (const entry of items) {
+      if (entry.index >= 0 && entry.label && !titles.has(entry.index)) {
+        titles.set(entry.index, entry.label);
+      }
+      visit(entry.subitems);
+    }
+  };
+  visit(entries);
+  return titles;
+}
 
 interface EpubReaderProps {
   itemId: string;
@@ -30,8 +71,15 @@ interface EpubReaderProps {
 
 export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   const { client } = useAuth();
+  const { settings, updateSettings } = useSettings();
+  const { epubFont, epubFontSize, epubLineHeight, epubTheme } = settings;
   const { t } = useTranslation();
   const theme = useTheme();
+  const readerDisplay = useMemo(
+    () => getEpubReaderDisplaySettings({ epubFont, epubFontSize, epubLineHeight, epubTheme }),
+    [epubFont, epubFontSize, epubLineHeight, epubTheme]
+  );
+  const readerDisplayRef = useRef(readerDisplay);
   const bookRef = useRef<EpubBook | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const hrefsRef = useRef<string[]>([]);
@@ -45,11 +93,36 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   const sectionHtmlCacheRef = useRef<Map<number, string>>(new Map());
   const sectionPendingRef = useRef<Map<number, Promise<string>>>(new Map());
   const sectionCfisRef = useRef<Map<number, string>>(new Map());
+  const sectionTextCacheRef = useRef<Map<number, string>>(new Map());
+  const searchRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readerHtml, setReaderHtml] = useState<string | null>(null);
   const [tocEntries, setTocEntries] = useState<EpubTocEntry[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<EpubSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  useEffect(() => {
+    readerDisplayRef.current = readerDisplay;
+  }, [readerDisplay]);
+
+  useEffect(() => {
+    if (!readerHtml) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        type: 'bookify-epub-settings',
+        itemId,
+        settings: readerDisplay,
+      },
+      '*'
+    );
+  }, [readerDisplay, readerHtml, itemId]);
 
   const loadImageData = useCallback(async (normalizedPath: string): Promise<string> => {
     const cached = imageCacheRef.current.get(normalizedPath);
@@ -135,6 +208,86 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
     }
   }, [loadImageData]);
 
+  const loadSectionText = useCallback(async (index: number): Promise<string> => {
+    const cached = sectionTextCacheRef.current.get(index);
+    if (cached !== undefined) return cached;
+
+    const loadedHtml = sectionHtmlCacheRef.current.get(index);
+    if (loadedHtml !== undefined) {
+      const text = htmlToPlainText(loadedHtml);
+      sectionTextCacheRef.current.set(index, text);
+      return text;
+    }
+
+    const book = bookRef.current;
+    const section = spineSectionsRef.current[index];
+    if (!book || !section) return '';
+
+    try {
+      const content = await section.load(book.load.bind(book));
+      const text = htmlToPlainText(contentToHtml(content));
+      sectionTextCacheRef.current.set(index, text);
+      return text;
+    } catch {
+      sectionTextCacheRef.current.set(index, '');
+      return '';
+    }
+  }, []);
+
+  const handleSearch = useCallback(async () => {
+    const query = searchQuery.trim();
+    const requestId = ++searchRequestRef.current;
+    setSearchedQuery(query);
+
+    if (!query) {
+      setSearchResults([]);
+      setSearching(false);
+      setHasSearched(false);
+      return;
+    }
+
+    setSearching(true);
+    setHasSearched(false);
+    setSearchResults([]);
+    const sectionTitles = buildSectionTitleMap(tocEntries);
+    const results: EpubSearchResult[] = [];
+
+    for (let index = 0; index < hrefsRef.current.length; index++) {
+      if (requestId !== searchRequestRef.current) return;
+      const text = await loadSectionText(index);
+      if (requestId !== searchRequestRef.current) return;
+      const matches = findTextMatches(text, query, MAX_MATCHES_PER_SECTION);
+      for (const match of matches) {
+        results.push({
+          section: index,
+          sectionTitle: sectionTitles.get(index) ?? t('reader.section', { number: index + 1 }),
+          ...match,
+        });
+        if (results.length >= MAX_SEARCH_RESULTS) break;
+      }
+      if (results.length >= MAX_SEARCH_RESULTS) break;
+    }
+
+    if (requestId !== searchRequestRef.current) return;
+    setSearchResults(results);
+    setSearching(false);
+    setHasSearched(true);
+  }, [loadSectionText, searchQuery, tocEntries, t]);
+
+  const handleSearchResultClick = useCallback((result: EpubSearchResult) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        type: 'bookify-epub-show-section',
+        index: result.section,
+        fragment: '',
+        query: searchedQuery,
+        occurrence: result.occurrence,
+      },
+      '*'
+    );
+    setSearchOpen(false);
+  }, [searchedQuery]);
+
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
@@ -208,8 +361,16 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
     let cancelled = false;
     setTocEntries([]);
     setTocOpen(false);
+    setSettingsOpen(false);
+    setSearchOpen(false);
+    setSearching(false);
+    setHasSearched(false);
+    setSearchResults([]);
+    setSearchedQuery('');
+    searchRequestRef.current += 1;
     sectionCfisRef.current = new Map();
     sectionHtmlCacheRef.current = new Map();
+    sectionTextCacheRef.current = new Map();
     sectionPendingRef.current = new Map();
     imageCacheRef.current = new Map();
     imageFileByPathRef.current = new Map();
@@ -379,6 +540,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           itemId,
           initialSection,
           initialScrollTop,
+          settings: readerDisplayRef.current,
         });
 
         setReaderHtml(html);
@@ -393,6 +555,7 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
 
     return () => {
       cancelled = true;
+      searchRequestRef.current += 1;
       bookRef.current?.destroy?.();
       bookRef.current = null;
       sectionHtmlCacheRef.current = new Map();
@@ -406,6 +569,68 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
       '*'
     );
     setTocOpen(false);
+  };
+
+  const toolbarButtonStyle: CSSProperties = {
+    width: 36,
+    height: 32,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: `1px solid ${theme.colors.border}`,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.bgSurface,
+    color: theme.colors.textSecondary,
+    cursor: 'pointer',
+    fontSize: 16,
+  };
+
+  const panelStyle: CSSProperties = {
+    position: 'absolute',
+    top: 48,
+    left: 8,
+    zIndex: 11,
+    width: 320,
+    maxHeight: 'calc(100% - 64px)',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    border: `1px solid ${theme.colors.border}`,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.bgSurface,
+    color: theme.colors.textSecondary,
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+  };
+
+  const panelHeaderStyle: CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '8px 12px',
+    borderBottom: `1px solid ${theme.colors.border}`,
+    fontFamily: theme.fonts.family,
+    fontSize: theme.fonts.sizeSm,
+    fontWeight: 600,
+  };
+
+  const panelCloseButtonStyle: CSSProperties = {
+    border: 'none',
+    background: 'transparent',
+    color: theme.colors.textSecondary,
+    cursor: 'pointer',
+    fontSize: 16,
+  };
+
+  const inputStyle: CSSProperties = {
+    flex: 1,
+    minWidth: 0,
+    padding: '6px 8px',
+    border: `1px solid ${theme.colors.border}`,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.bgInput,
+    color: theme.colors.textPrimary,
+    fontSize: theme.fonts.sizeSm,
+    outline: 'none',
   };
 
   if (error) {
@@ -427,16 +652,16 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', background: '#f5f0e8', position: 'relative' }}>
+    <div style={{ width: '100%', height: '100%', background: readerDisplay.background, position: 'relative' }}>
       {loading && (
         <div style={{
           position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center',
-          background: '#f5f0e8', zIndex: 5, gap: 12, color: '#666',
+          background: readerDisplay.background, zIndex: 5, gap: 12, color: readerDisplay.muted,
         }}>
           <div style={{
-            width: 32, height: 32, border: '3px solid #ccc',
-            borderTopColor: '#666', borderRadius: '50%',
+            width: 32, height: 32, border: `3px solid ${readerDisplay.border}`,
+            borderTopColor: readerDisplay.muted, borderRadius: '50%',
             animation: 'spin 0.8s linear infinite',
           }} />
           Loading book...
@@ -449,34 +674,62 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
           sandbox="allow-scripts"
           title="E-book Reader"
+          onLoad={() => {
+            iframeRef.current?.contentWindow?.postMessage(
+              {
+                type: 'bookify-epub-settings',
+                itemId,
+                settings: readerDisplay,
+              },
+              '*'
+            );
+          }}
         />
       )}
-      {readerHtml && tocEntries.length > 0 && (
-        <button
-          type="button"
-          aria-label={t('book.toc')}
-          title={t('book.toc')}
-          onClick={() => setTocOpen((open) => !open)}
-          style={{
-            position: 'absolute',
-            top: 8,
-            left: 8,
-            zIndex: 10,
-            width: 36,
-            height: 32,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: `1px solid ${theme.colors.border}`,
-            borderRadius: theme.radius.sm,
-            backgroundColor: theme.colors.bgSurface,
-            color: theme.colors.textSecondary,
-            cursor: 'pointer',
-            fontSize: 16,
-          }}
-        >
-          ☰
-        </button>
+      {readerHtml && (
+        <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 10, display: 'flex', gap: 4 }}>
+          {tocEntries.length > 0 && (
+            <button
+              type="button"
+              aria-label={t('book.toc')}
+              title={t('book.toc')}
+              onClick={() => {
+                setTocOpen((open) => !open);
+                setSearchOpen(false);
+                setSettingsOpen(false);
+              }}
+              style={toolbarButtonStyle}
+            >
+              ☰
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={t('reader.search')}
+            title={t('reader.search')}
+            onClick={() => {
+              setSearchOpen((open) => !open);
+              setTocOpen(false);
+              setSettingsOpen(false);
+            }}
+            style={toolbarButtonStyle}
+          >
+            🔍
+          </button>
+          <button
+            type="button"
+            aria-label={t('reader.settings')}
+            title={t('reader.settings')}
+            onClick={() => {
+              setSettingsOpen((open) => !open);
+              setTocOpen(false);
+              setSearchOpen(false);
+            }}
+            style={{ ...toolbarButtonStyle, fontSize: 13, fontWeight: 700 }}
+          >
+            Aa
+          </button>
+        </div>
       )}
       {readerHtml && tocOpen && (
         <div
@@ -530,6 +783,177 @@ export function EpubReader({ itemId, onClose }: EpubReaderProps) {
           </div>
           <div style={{ overflowY: 'auto', padding: '8px 0' }}>
             <EpubTocTree entries={tocEntries} onSelect={handleTocSelect} />
+          </div>
+        </div>
+      )}
+      {readerHtml && searchOpen && (
+        <div role="dialog" aria-label={t('reader.search')} style={panelStyle}>
+          <div style={panelHeaderStyle}>
+            <span>{t('reader.search')}</span>
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              onClick={() => setSearchOpen(false)}
+              style={panelCloseButtonStyle}
+            >
+              ✕
+            </button>
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSearch();
+            }}
+            style={{ display: 'flex', gap: 6, padding: '10px 12px', borderBottom: `1px solid ${theme.colors.border}` }}
+          >
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={t('reader.searchPlaceholder')}
+              aria-label={t('reader.searchPlaceholder')}
+              style={inputStyle}
+              autoFocus
+            />
+            <button
+              type="submit"
+              style={{
+                padding: '6px 10px',
+                border: 'none',
+                borderRadius: theme.radius.sm,
+                backgroundColor: theme.colors.accent,
+                color: theme.colors.accentText,
+                cursor: 'pointer',
+                fontSize: theme.fonts.sizeSm,
+                fontWeight: 600,
+              }}
+            >
+              {t('reader.searchAction')}
+            </button>
+          </form>
+          <div style={{ overflowY: 'auto', padding: '6px 0' }}>
+            {searching && (
+              <p style={{ margin: 0, padding: '10px 12px', color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
+                {t('reader.searching')}
+              </p>
+            )}
+            {hasSearched && !searching && searchResults.length === 0 && (
+              <p style={{ margin: 0, padding: '10px 12px', color: theme.colors.textMuted, fontSize: theme.fonts.sizeSm }}>
+                {t('reader.noSearchResults')}
+              </p>
+            )}
+            {searchResults.map((result) => {
+              const before = result.snippet.slice(0, result.snippetMatchStart);
+              const match = result.snippet.slice(
+                result.snippetMatchStart,
+                result.snippetMatchStart + result.snippetMatchLength
+              );
+              const after = result.snippet.slice(
+                result.snippetMatchStart + result.snippetMatchLength
+              );
+              return (
+                <button
+                  key={`${result.section}-${result.occurrence}`}
+                  type="button"
+                  onClick={() => handleSearchResultClick(result)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: 'none',
+                    borderBottom: `1px solid ${theme.colors.bgHover}`,
+                    backgroundColor: 'transparent',
+                    color: theme.colors.textSecondary,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontFamily: theme.fonts.family,
+                    fontSize: theme.fonts.sizeSm,
+                  }}
+                >
+                  <div style={{ color: theme.colors.textMuted, fontSize: theme.fonts.sizeXs, marginBottom: 3 }}>
+                    {result.sectionTitle}
+                  </div>
+                  <div style={{ lineHeight: 1.5 }}>
+                    {before}
+                    <mark style={{ backgroundColor: theme.colors.accent, color: theme.colors.accentText }}>
+                      {match}
+                    </mark>
+                    {after}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {readerHtml && settingsOpen && (
+        <div role="dialog" aria-label={t('reader.settings')} style={panelStyle}>
+          <div style={panelHeaderStyle}>
+            <span>{t('reader.settings')}</span>
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              onClick={() => setSettingsOpen(false)}
+              style={panelCloseButtonStyle}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+              {t('settings.epubFont')}
+              <select
+                aria-label={t('settings.epubFont')}
+                value={settings.epubFont}
+                onChange={(event) => updateSettings({ epubFont: event.target.value as EpubFont })}
+                style={{ ...inputStyle, flex: 'none', width: '100%' }}
+              >
+                {EPUB_FONT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+              <span>{t('settings.epubFontSize')}: {settings.epubFontSize}px</span>
+              <input
+                type="range"
+                min={12}
+                max={32}
+                step={1}
+                value={settings.epubFontSize}
+                aria-label={t('settings.epubFontSize')}
+                onChange={(event) => updateSettings({ epubFontSize: Number(event.target.value) })}
+                style={{ accentColor: theme.colors.accent }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+              <span>{t('settings.epubLineHeight')}: {settings.epubLineHeight}</span>
+              <input
+                type="range"
+                min={1.2}
+                max={2.4}
+                step={0.1}
+                value={settings.epubLineHeight}
+                aria-label={t('settings.epubLineHeight')}
+                onChange={(event) => updateSettings({ epubLineHeight: Number(event.target.value) })}
+                style={{ accentColor: theme.colors.accent }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: theme.fonts.sizeSm, color: theme.colors.textMuted }}>
+              {t('settings.epubTheme')}
+              <select
+                aria-label={t('settings.epubTheme')}
+                value={settings.epubTheme}
+                onChange={(event) => updateSettings({ epubTheme: event.target.value as EpubTheme })}
+                style={{ ...inputStyle, flex: 'none', width: '100%' }}
+              >
+                {EPUB_THEME_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
       )}

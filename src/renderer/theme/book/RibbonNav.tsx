@@ -16,6 +16,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'home', labelKey: 'sidebar.home' },
   { key: 'search', labelKey: 'sidebar.search' },
   { key: 'continue', labelKey: 'sidebar.continueListening' },
+  { key: 'continue-reading', labelKey: 'sidebar.continueReading' },
   { key: 'library', labelKey: 'sidebar.library' },
   { key: 'series', labelKey: 'sidebar.series' },
   { key: 'collections', labelKey: 'sidebar.collections' },

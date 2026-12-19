@@ -11,6 +11,8 @@ import { BookFooter } from './theme/book/BookFooter';
 import { PlayerBar } from './components/Player/PlayerBar';
 import { HomePage } from './components/Home/HomePage';
 import { BookList } from './components/Book/BookList';
+import { LibraryPage } from './components/Library/LibraryPage';
+import { ContinueReadingPage } from './components/Library/ContinueReadingPage';
 import { BookDetail } from './components/Book/BookDetail';
 import { SeriesPage } from './components/Series/SeriesPage';
 import { SeriesDetail } from './components/Series/SeriesDetail';
@@ -42,14 +44,10 @@ const SettingsPage = lazy(() => import('./components/Settings/SettingsPage').the
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const {
-    books,
     inProgress,
     series: librarySeries,
     error: libraryError,
     refresh: refreshLibrary,
-    hasMoreBooks,
-    loadingMore,
-    loadMoreBooks,
   } = useLibrary();
   const { settings } = useSettings();
   const { t } = useTranslation();
@@ -152,19 +150,9 @@ function AppContent() {
           </div>
         );
       case 'library':
-        return (
-          <div style={{ padding: '24px 32px' }}>
-            <BookList
-              books={books}
-              title="Library"
-              onBookClick={handleBookClick}
-              infiniteScroll
-              hasMore={hasMoreBooks}
-              loadingMore={loadingMore}
-              onLoadMore={loadMoreBooks}
-            />
-          </div>
-        );
+        return <LibraryPage onBookClick={handleBookClick} />;
+      case 'continue-reading':
+        return <ContinueReadingPage onBookClick={handleBookClick} />;
       case 'series':
         return <SeriesPage onSeriesClick={handleSeriesClick} />;
       case 'series-detail':

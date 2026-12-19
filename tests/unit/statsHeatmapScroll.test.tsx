@@ -21,6 +21,10 @@ vi.mock('../../src/renderer/context/AuthContext', () => ({
   useAuth: () => ({ client: state.client }),
 }));
 
+vi.mock('../../src/renderer/context/SettingsContext', () => ({
+  useSettings: () => ({ settings: { dailyGoalMinutes: 30, yearlyGoalHours: 100 } }),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

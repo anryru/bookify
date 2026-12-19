@@ -11,6 +11,13 @@ vi.mock('../../src/renderer/context/AuthContext', () => ({
   useAuth: () => ({ client: state.client }),
 }));
 
+vi.mock('../../src/renderer/context/SettingsContext', () => ({
+  useSettings: () => ({
+    settings: { epubFont: 'serif', epubFontSize: 18, epubLineHeight: 1.8, epubTheme: 'sepia' },
+    updateSettings: vi.fn(),
+  }),
+}));
+
 vi.mock('epubjs', () => ({
   default: () => state.book,
 }));

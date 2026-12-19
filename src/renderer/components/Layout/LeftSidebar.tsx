@@ -16,6 +16,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'home', icon: '🏠', labelKey: 'sidebar.home' },
   { key: 'search', icon: '🔍', labelKey: 'sidebar.search' },
   { key: 'continue', icon: '📖', labelKey: 'sidebar.continueListening' },
+  { key: 'continue-reading', icon: '📘', labelKey: 'sidebar.continueReading' },
   { key: 'library', icon: '📚', labelKey: 'sidebar.library' },
   { key: 'series', icon: '📦', labelKey: 'sidebar.series' },
   { key: 'collections', icon: '📚', labelKey: 'sidebar.collections' },

@@ -13,7 +13,6 @@ import { PlayerBar } from './components/Player/PlayerBar';
 import { HomePage } from './components/Home/HomePage';
 import { BookList } from './components/Book/BookList';
 import { LibraryPage } from './components/Library/LibraryPage';
-import { ContinueReadingPage } from './components/Library/ContinueReadingPage';
 import { BookDetail } from './components/Book/BookDetail';
 import { SeriesPage } from './components/Series/SeriesPage';
 import { SeriesDetail } from './components/Series/SeriesDetail';
@@ -162,8 +161,6 @@ function AppContent() {
         );
       case 'library':
         return <LibraryPage onBookClick={handleBookClick} />;
-      case 'continue-reading':
-        return <ContinueReadingPage onBookClick={handleBookClick} />;
       case 'series':
         return <SeriesPage onSeriesClick={handleSeriesClick} />;
       case 'series-detail':

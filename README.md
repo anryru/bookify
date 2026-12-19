@@ -41,10 +41,11 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 
 ### Library and discovery
 
-- Cover-first home page with **Continue Listening** and **Recently Added**.
+- Cover-first home page with **Continue Listening**, **Continue Reading**, and **Recently Added**.
 - Infinite library grid that loads 50 books per page.
 - Full-library search merged with local results across books, authors, series, and narrators.
-- Series, collections, authors, and narrators with server-backed counts and detail pages.
+- Series, collections, authors, and narrators with server-backed counts, detail pages, and series/author progress bars.
+- Library filters by listening status (all, in progress, finished, not started) and sorting by title, author, series, date added, or progress, with ascending/descending order. The remaining pages load automatically when a filter or sort is active.
 - Configurable grid density.
 
 ### Book details and playback
@@ -62,6 +63,9 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Nested table of contents with navigation to chapters and notes.
 - Section navigation with buttons and the left/right arrow keys.
 - Embedded EPUB images, including URL-encoded paths and illustrations.
+- Reading settings for font, font size, line height, and light/sepia/dark theme, applied immediately from the reader toolbar or Settings.
+- Full-book search with chapter snippets and in-book highlighting.
+- Continue Reading shelf on the home page for EPUBs with saved reading progress.
 - Reading position stored locally and synchronized with Audiobookshelf using `ebookLocation` and `ebookProgress`; the newest update wins across devices.
 
 ### Statistics
@@ -69,6 +73,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Listening time, books finished, active days, and recent sessions.
 - Week, month, and year views.
 - Year-in-review collage, listening heatmap, top author/narrator/genre, and detailed session history.
+- Listening streak, configurable daily goal, and yearly goal progress cards in Settings → Goals.
 
 ### Audiobook text
 
@@ -88,9 +93,6 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - English and Russian localization with live language switching.
 - Collapsible right sidebar with Chapters and Lyrics tabs.
 - Configurable grid density and audiobook text folder.
-- Library filters by listening status and sorts by title, author, series, date added, or progress, with ascending/descending order.
-- Daily and yearly listening goals with progress cards, plus series and author progress bars.
-- EPUB reader with font, size, line-height, and theme controls, full-book search, and a Continue Reading shelf.
 - Three book-themed loading animations (Shuffle, Shelf, Stack), selectable in Settings.
 
 ## Desktop integration
@@ -103,7 +105,7 @@ A cross-platform desktop client for [Audiobookshelf](https://www.audiobookshelf.
 - Minimizing or closing the window hides it to the tray when a tray is available; quit from the tray menu to exit the app.
 - Media keys for Play/Pause, Next, and Previous are handled through the system media session.
 - Native window controls and persistent playback settings.
-- Auto-updates from GitHub Releases, with a manual check, download progress, and **Quit and install** in Settings → Updates.
+- Auto-updates from GitHub Releases, with a manual check, an explicit **Download update** button, download progress, and **Quit and install** in Settings → Updates.
 
 ![Sleep timer menu in the player](docs/screenshots/sleep-timer.png)
 

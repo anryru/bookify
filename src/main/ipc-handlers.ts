@@ -114,7 +114,9 @@ export function registerIpcHandlers(): void {
       if (typeof command.time !== 'number' || !Number.isFinite(command.time)) return;
     } else if (command.type === 'set-rate') {
       if (!isPlaybackRate(command.rate)) return;
-    } else if (!['play-pause', 'next', 'previous', 'show-main', 'close'].includes(command.type)) {
+    } else if (command.type === 'set-volume') {
+      if (typeof command.volume !== 'number' || !Number.isFinite(command.volume)) return;
+    } else if (!['play-pause', 'next', 'previous', 'show-main', 'close', 'open-book', 'open-author'].includes(command.type)) {
       return;
     }
     handleMiniPlayerCommand(command);

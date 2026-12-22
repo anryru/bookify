@@ -5,6 +5,7 @@ import type { LibraryItem } from '../../src/renderer/types/abs';
 const state = vi.hoisted(() => ({
   seek: vi.fn(),
   setPlaybackRate: vi.fn(),
+  setVolume: vi.fn(),
   getItemCoverUrl: vi.fn(() => 'http://abs.test/cover.jpg'),
   book: {
     id: 'book-1',
@@ -16,10 +17,19 @@ const state = vi.hoisted(() => ({
       metadata: { title: 'Test Book', authorName: 'Test Author' },
     },
   } as LibraryItem,
+  lyrics: {
+    title: '',
+    language: 'en',
+    lines: [
+      { start: 0, end: 5, text: 'Line one' },
+      { start: 10, end: 20, text: 'Line two' },
+    ],
+  },
   miniPlayer: {
     updateState: vi.fn(),
     onSeek: vi.fn(),
     onSetPlaybackRate: vi.fn(),
+    onSetVolume: vi.fn(),
   },
 }));
 
@@ -53,8 +63,11 @@ vi.mock('../../src/renderer/context/PlayerContext', () => ({
     duration: 100,
     isPlaying: true,
     playbackRate: 1,
+    volume: 0.8,
+    lyrics: state.lyrics,
     seek: state.seek,
     setPlaybackRate: state.setPlaybackRate,
+    setVolume: state.setVolume,
   }),
 }));
 
@@ -64,10 +77,12 @@ describe('MiniPlayerBridge', () => {
   beforeEach(() => {
     state.seek.mockReset();
     state.setPlaybackRate.mockReset();
+    state.setVolume.mockReset();
     state.getItemCoverUrl.mockClear();
     state.miniPlayer.updateState.mockReset();
     state.miniPlayer.onSeek.mockReset().mockReturnValue(vi.fn());
     state.miniPlayer.onSetPlaybackRate.mockReset().mockReturnValue(vi.fn());
+    state.miniPlayer.onSetVolume.mockReset().mockReturnValue(vi.fn());
     Object.defineProperty(window, 'api', {
       configurable: true,
       value: { miniPlayer: state.miniPlayer },
@@ -95,6 +110,8 @@ describe('MiniPlayerBridge', () => {
         chapterStart: 0,
         chapterEnd: 100,
         playbackRate: 1,
+        volume: 0.8,
+        lyricLine: 'Line two',
         progressMode: 'book',
         language: 'ru',
         design: 'obsidian',
@@ -130,5 +147,20 @@ describe('MiniPlayerBridge', () => {
     });
 
     expect(state.setPlaybackRate).toHaveBeenCalledWith(1.5);
+  });
+
+  it('forwards mini-player volume commands to the player', async () => {
+    render(<MiniPlayerBridge />);
+
+    const listener = state.miniPlayer.onSetVolume.mock.calls[0]?.[0] as
+      | ((volume: number) => void)
+      | undefined;
+    expect(listener).toBeTruthy();
+
+    act(() => {
+      listener?.(0.35);
+    });
+
+    expect(state.setVolume).toHaveBeenCalledWith(0.35);
   });
 });

@@ -6,7 +6,11 @@ import type {
   LyricsSyncerUpdate,
 } from '../shared/lyricsSyncer';
 import type { UpdateState } from '../shared/updater';
-import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
+import type {
+  MiniPlayerCommand,
+  MiniPlayerNavigationTarget,
+  MiniPlayerState,
+} from '../shared/miniPlayer';
 import type { PlaybackRate } from '../shared/playback';
 
 declare global {
@@ -47,6 +51,8 @@ declare global {
         onState: (callback: (state: MiniPlayerState | null) => void) => () => void;
         onSeek: (callback: (time: number) => void) => () => void;
         onSetPlaybackRate: (callback: (rate: PlaybackRate) => void) => () => void;
+        onSetVolume: (callback: (volume: number) => void) => () => void;
+        onNavigate: (callback: (target: MiniPlayerNavigationTarget) => void) => () => void;
       };
       updater: {
         getState: () => Promise<UpdateState>;

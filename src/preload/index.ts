@@ -1,7 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { LyricsSyncerUpdate } from '../shared/lyricsSyncer';
 import type { UpdateState } from '../shared/updater';
-import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
+import type {
+  MiniPlayerCommand,
+  MiniPlayerNavigationTarget,
+  MiniPlayerState,
+} from '../shared/miniPlayer';
 import type { PlaybackRate } from '../shared/playback';
 
 contextBridge.exposeInMainWorld('api', {
@@ -64,6 +68,24 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.on('mini-player:set-rate', listener);
       return () => {
         ipcRenderer.removeListener('mini-player:set-rate', listener);
+      };
+    },
+    onSetVolume: (callback: (volume: number) => void) => {
+      const listener = (_event: unknown, volume: number) => {
+        callback(volume);
+      };
+      ipcRenderer.on('mini-player:set-volume', listener);
+      return () => {
+        ipcRenderer.removeListener('mini-player:set-volume', listener);
+      };
+    },
+    onNavigate: (callback: (target: MiniPlayerNavigationTarget) => void) => {
+      const listener = (_event: unknown, target: MiniPlayerNavigationTarget) => {
+        callback(target);
+      };
+      ipcRenderer.on('mini-player:navigate', listener);
+      return () => {
+        ipcRenderer.removeListener('mini-player:navigate', listener);
       };
     },
   },

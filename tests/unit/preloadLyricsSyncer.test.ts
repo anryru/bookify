@@ -154,5 +154,25 @@ describe('preload lyrics syncer bridge', () => {
     expect(rateCallback).toHaveBeenCalledWith(1.5);
     stopRate();
     expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:set-rate', rateListener);
+
+    const volumeCallback = vi.fn();
+    const stopVolume = miniPlayer.onSetVolume(volumeCallback);
+    const volumeListener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'mini-player:set-volume'
+    )![1];
+    volumeListener({}, 0.35);
+    expect(volumeCallback).toHaveBeenCalledWith(0.35);
+    stopVolume();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:set-volume', volumeListener);
+
+    const navigateCallback = vi.fn();
+    const stopNavigate = miniPlayer.onNavigate(navigateCallback);
+    const navigateListener = state.ipcRenderer.on.mock.calls.find(
+      (call) => call[0] === 'mini-player:navigate'
+    )![1];
+    navigateListener({}, 'author');
+    expect(navigateCallback).toHaveBeenCalledWith('author');
+    stopNavigate();
+    expect(state.ipcRenderer.removeListener).toHaveBeenCalledWith('mini-player:navigate', navigateListener);
   });
 });

@@ -4,7 +4,7 @@ import type { MiniPlayerCommand, MiniPlayerState } from '../shared/miniPlayer';
 import { isPlaybackRate } from '../shared/playback';
 import { sendMediaCommand } from './desktop';
 
-const MINI_WIDTH = 380;
+const MINI_WIDTH = 408;
 const MINI_HEIGHT = 150;
 
 let mainWindow: BrowserWindow | null = null;
@@ -38,6 +38,11 @@ export function isValidMiniPlayerState(value: unknown): value is MiniPlayerState
     Number.isFinite(state.chapterEnd) &&
     state.chapterEnd >= 0 &&
     isPlaybackRate(state.playbackRate) &&
+    typeof state.volume === 'number' &&
+    Number.isFinite(state.volume) &&
+    state.volume >= 0 &&
+    state.volume <= 1 &&
+    typeof state.lyricLine === 'string' &&
     (state.progressMode === 'book' || state.progressMode === 'chapter') &&
     (state.language === 'en' || state.language === 'ru') &&
     (state.design === 'obsidian' || state.design === 'grimoire') &&
@@ -145,6 +150,13 @@ export function closeMiniPlayer(): void {
   miniWindow = null;
 }
 
+function revealMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 export function handleMiniPlayerCommand(command: MiniPlayerCommand): void {
   if (!command || typeof command !== 'object' || !mainWindow || mainWindow.isDestroyed()) {
     return;
@@ -166,10 +178,22 @@ export function handleMiniPlayerCommand(command: MiniPlayerCommand): void {
         mainWindow.webContents.send('mini-player:set-rate', command.rate);
       }
       break;
+    case 'set-volume':
+      if (Number.isFinite(command.volume)) {
+        const volume = Math.max(0, Math.min(1, command.volume));
+        mainWindow.webContents.send('mini-player:set-volume', volume);
+      }
+      break;
     case 'show-main':
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
+      revealMainWindow();
+      break;
+    case 'open-book':
+    case 'open-author':
+      revealMainWindow();
+      mainWindow.webContents.send(
+        'mini-player:navigate',
+        command.type === 'open-book' ? 'book' : 'author'
+      );
       break;
     case 'close':
       closeMiniPlayer();

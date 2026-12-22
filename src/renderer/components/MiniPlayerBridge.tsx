@@ -14,8 +14,11 @@ export function MiniPlayerBridge() {
     duration,
     isPlaying,
     playbackRate,
+    volume,
+    lyrics,
     seek,
     setPlaybackRate,
+    setVolume,
   } = usePlayer();
 
   const state = useMemo(
@@ -26,10 +29,12 @@ export function MiniPlayerBridge() {
       duration,
       isPlaying,
       playbackRate,
+      volume,
+      lyrics,
       coverUrl: currentBook && client ? client.getItemCoverUrl(currentBook.id, 160) : '',
       settings,
     }),
-    [currentBook, currentChapter, currentTime, duration, isPlaying, playbackRate, client, settings]
+    [currentBook, currentChapter, currentTime, duration, isPlaying, playbackRate, volume, lyrics, client, settings]
   );
 
   useEffect(() => {
@@ -49,6 +54,13 @@ export function MiniPlayerBridge() {
     });
     return unsubscribe;
   }, [setPlaybackRate]);
+
+  useEffect(() => {
+    const unsubscribe = window.api?.miniPlayer?.onSetVolume?.((nextVolume) => {
+      setVolume(nextVolume);
+    });
+    return unsubscribe;
+  }, [setVolume]);
 
   return null;
 }

@@ -75,6 +75,8 @@ function makeState(overrides: Partial<MiniPlayerState> = {}): MiniPlayerState {
     chapterStart: 0,
     chapterEnd: 100,
     playbackRate: 1,
+    volume: 0.8,
+    lyricLine: '',
     progressMode: 'book',
     language: 'en',
     design: 'obsidian',
@@ -117,6 +119,12 @@ describe('mini-player helpers and window', () => {
       duration: 100,
       isPlaying: true,
       playbackRate: 1.25,
+      volume: 0.65,
+      lyrics: {
+        title: '',
+        language: 'en',
+        lines: [{ start: 20, end: 40, text: 'Current lyric line' }],
+      },
       coverUrl: 'http://abs.test/cover.jpg',
       settings: { language: 'ru', design: 'grimoire', theme: 'light', progressMode: 'chapter' },
     })).toEqual(makeState({
@@ -128,6 +136,8 @@ describe('mini-player helpers and window', () => {
       chapterStart: 20,
       chapterEnd: 80,
       playbackRate: 1.25,
+      volume: 0.65,
+      lyricLine: 'Current lyric line',
       progressMode: 'chapter',
       language: 'ru',
       design: 'grimoire',
@@ -141,6 +151,8 @@ describe('mini-player helpers and window', () => {
       duration: 0,
       isPlaying: false,
       playbackRate: 1,
+      volume: 0.8,
+      lyrics: null,
       coverUrl: '',
       settings: { language: 'en', design: 'obsidian', theme: 'dark', progressMode: 'book' },
     })).toBeNull();
@@ -165,7 +177,8 @@ describe('mini-player helpers and window', () => {
     expect(api.command).toHaveBeenCalledWith({ type: 'show-main' });
     expect(api.command).toHaveBeenCalledWith({ type: 'close' });
 
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '42' } });
+    const progressSlider = screen.getByRole('slider', { name: 'player.bookProgress' });
+    fireEvent.change(progressSlider, { target: { value: '42' } });
     expect(api.command).toHaveBeenCalledWith({ type: 'seek', time: 42 });
 
     const speedSelect = screen.getByRole('combobox', { name: 'player.speed' }) as HTMLSelectElement;
@@ -188,7 +201,7 @@ describe('mini-player helpers and window', () => {
       progressMode: 'chapter',
     })} />);
 
-    const slider = screen.getByRole('slider') as HTMLInputElement;
+    const slider = screen.getByRole('slider', { name: 'player.chapterProgress' }) as HTMLInputElement;
     expect(slider.value).toBe('10');
     expect(slider.max).toBe('50');
     expect(screen.getByText('0:10')).toBeTruthy();
@@ -196,6 +209,53 @@ describe('mini-player helpers and window', () => {
 
     fireEvent.change(slider, { target: { value: '25' } });
     expect(api.command).toHaveBeenCalledWith({ type: 'seek', time: 45 });
+  });
+
+  it('renders a vertical volume slider and sends volume commands', () => {
+    render(<MiniPlayerContent state={makeState()} />);
+
+    const volumeSlider = screen.getByRole('slider', { name: 'player.volume' }) as HTMLInputElement;
+    expect(volumeSlider.value).toBe('0.8');
+    expect(volumeSlider.getAttribute('aria-orientation')).toBe('vertical');
+
+    fireEvent.change(volumeSlider, { target: { value: '0.35' } });
+    expect(api.command).toHaveBeenCalledWith({ type: 'set-volume', volume: 0.35 });
+  });
+
+  it('opens the book and author pages when their names are clicked', () => {
+    render(<MiniPlayerContent state={makeState()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test Book' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test Author' }));
+
+    expect(api.command).toHaveBeenCalledWith({ type: 'open-book' });
+    expect(api.command).toHaveBeenCalledWith({ type: 'open-author' });
+  });
+
+  it('shows the current lyric line only when lyrics are available', () => {
+    const { unmount } = render(<MiniPlayerContent state={makeState()} />);
+    expect(screen.queryByTestId('mini-player-lyrics')).toBeNull();
+    unmount();
+
+    render(<MiniPlayerContent state={makeState({ lyricLine: 'Current lyric line' })} />);
+    expect(screen.getByTestId('mini-player-lyrics').textContent).toBe('Current lyric line');
+  });
+
+  it('turns an overflowing lyric line into a repeating marquee', () => {
+    const scrollWidthSpy = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(400);
+    const clientWidthSpy = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
+
+    try {
+      render(<MiniPlayerContent state={makeState({ lyricLine: 'A very long lyric line' })} />);
+
+      const track = screen.getByTestId('mini-player-lyrics-track');
+      expect(track.style.animationName).toBe('bookify-mini-lyrics-marquee');
+      expect(track.style.animationIterationCount).toBe('infinite');
+      expect(screen.getAllByText('A very long lyric line')).toHaveLength(2);
+    } finally {
+      scrollWidthSpy.mockRestore();
+      clientWidthSpy.mockRestore();
+    }
   });
 
   it('loads the current state and follows subsequent updates', async () => {

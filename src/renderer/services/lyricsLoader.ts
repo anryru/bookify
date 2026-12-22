@@ -130,3 +130,113 @@ export function getCurrentLyricIndex(lines: LyricsLine[], currentTime: number): 
   }
   return -1;
 }
+
+const SENTENCE_END = /[.!?…]["'»”’)\]]*$/u;
+const ATTACHED_PUNCTUATION = /^[,.;:!?…)»”’\]]/u;
+const MAX_LYRIC_LINE_WORDS = 36;
+const MAX_LYRIC_LINE_CHARS = 220;
+
+function joinLyricWords(words: BookLyricsWord[]): string {
+  let text = '';
+  for (const word of words) {
+    const value = word.w.trim();
+    if (!value) continue;
+    if (!text) {
+      text = value;
+    } else if (ATTACHED_PUNCTUATION.test(value)) {
+      text += value;
+    } else {
+      text += ` ${value}`;
+    }
+  }
+  return text.trim();
+}
+
+function findLyricsChapterAt(
+  data: BookLyricsData,
+  currentTime: number
+): BookLyricsChapter | null {
+  let low = 0;
+  let high = data.chapters.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (data.chapters[mid].start <= currentTime) {
+      found = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (found < 0) return null;
+
+  const chapter = data.chapters[found];
+  if (chapter.end > chapter.start && currentTime >= chapter.end) return null;
+  return chapter;
+}
+
+function getBookLyricLine(data: BookLyricsData, currentTime: number): string {
+  const chapter = findLyricsChapterAt(data, currentTime);
+  if (!chapter || chapter.words.length === 0) return '';
+
+  // The active word is the last word whose start time has been reached.
+  let low = 0;
+  let high = chapter.words.length - 1;
+  let active = -1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (chapter.words[mid].s <= currentTime) {
+      active = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  if (active < 0) return '';
+
+  const words = chapter.words;
+  let start = active;
+  let end = active;
+  let length = words[active].w.length;
+
+  // Keep the whole current sentence when it fits the ticker limits.
+  while (start > 0 && active - start < MAX_LYRIC_LINE_WORDS) {
+    const previous = words[start - 1];
+    if (SENTENCE_END.test(previous.w.trim())) break;
+    const nextLength = length + previous.w.length + 1;
+    if (nextLength > MAX_LYRIC_LINE_CHARS) break;
+    start -= 1;
+    length = nextLength;
+  }
+
+  while (end < words.length - 1 && end - start + 1 < MAX_LYRIC_LINE_WORDS) {
+    if (SENTENCE_END.test(words[end].w.trim())) break;
+    const next = words[end + 1];
+    const nextLength = length + next.w.length + 1;
+    if (nextLength > MAX_LYRIC_LINE_CHARS) break;
+    end += 1;
+    length = nextLength;
+  }
+
+  return joinLyricWords(words.slice(start, end + 1));
+}
+
+/**
+ * Returns the lyric text that should be shown as the mini-player ticker.
+ * Legacy lyrics use whole timed lines; synced lyrics use the current sentence
+ * around the active word.
+ */
+export function getCurrentLyricLine(
+  content: LyricsContent | null | undefined,
+  currentTime: number
+): string {
+  if (!content || !Number.isFinite(currentTime)) return '';
+
+  if (isBookLyricsData(content)) {
+    return getBookLyricLine(content, currentTime);
+  }
+
+  if (!Array.isArray(content.lines) || content.lines.length === 0) return '';
+  const index = getCurrentLyricIndex(content.lines, currentTime);
+  return index >= 0 ? content.lines[index].text.trim() : '';
+}

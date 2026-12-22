@@ -71,6 +71,8 @@ function makeState(overrides: Partial<MiniPlayerState> = {}): MiniPlayerState {
     chapterStart: 0,
     chapterEnd: 100,
     playbackRate: 1,
+    volume: 0.8,
+    lyricLine: 'Current lyric line',
     progressMode: 'book',
     language: 'en',
     design: 'obsidian',
@@ -113,7 +115,7 @@ describe('main-process mini player window', () => {
     expect(state.windows).toHaveLength(1);
     const mini = state.windows[0];
     expect(mini.options).toMatchObject({
-      width: 380,
+      width: 408,
       height: 150,
       frame: false,
       resizable: false,
@@ -152,9 +154,21 @@ describe('main-process mini player window', () => {
     handleMiniPlayerCommand({ type: 'set-rate', rate: 1.5 });
     expect(mainWindow.webContents.send).toHaveBeenCalledWith('mini-player:set-rate', 1.5);
 
+    handleMiniPlayerCommand({ type: 'set-volume', volume: 0.35 });
+    expect(mainWindow.webContents.send).toHaveBeenCalledWith('mini-player:set-volume', 0.35);
+
+    handleMiniPlayerCommand({ type: 'set-volume', volume: 4 });
+    expect(mainWindow.webContents.send).toHaveBeenLastCalledWith('mini-player:set-volume', 1);
+
     handleMiniPlayerCommand({ type: 'show-main' });
     expect(mainWindow.show).toHaveBeenCalled();
     expect(mainWindow.focus).toHaveBeenCalled();
+
+    handleMiniPlayerCommand({ type: 'open-book' });
+    expect(mainWindow.webContents.send).toHaveBeenCalledWith('mini-player:navigate', 'book');
+
+    handleMiniPlayerCommand({ type: 'open-author' });
+    expect(mainWindow.webContents.send).toHaveBeenCalledWith('mini-player:navigate', 'author');
 
     handleMiniPlayerCommand({ type: 'close' });
     expect(mini.close).toHaveBeenCalled();
@@ -167,6 +181,9 @@ describe('main-process mini player window', () => {
     expect(isValidMiniPlayerState(makeState({ language: 'de' as 'en' }))).toBe(false);
     expect(isValidMiniPlayerState(makeState({ currentTime: -1 }))).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), playbackRate: 1.33 })).toBe(false);
+    expect(isValidMiniPlayerState({ ...makeState(), volume: 1.1 })).toBe(false);
+    expect(isValidMiniPlayerState({ ...makeState(), volume: Number.NaN })).toBe(false);
+    expect(isValidMiniPlayerState({ ...makeState(), lyricLine: 42 })).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), progressMode: 'page' })).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), design: 'unknown' })).toBe(false);
     expect(isValidMiniPlayerState(null)).toBe(false);

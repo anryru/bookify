@@ -6,6 +6,7 @@ import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { AuthScreen } from './components/Auth/AuthScreen';
 import { MediaSessionBridge } from './components/MediaSessionBridge';
 import { MiniPlayerBridge } from './components/MiniPlayerBridge';
+import { MiniPlayerNavigation } from './components/MiniPlayerNavigation';
 import { BookLoader } from './components/BookLoader';
 import AppLayout from './components/Layout/AppLayout';
 import { BookFooter } from './theme/book/BookFooter';
@@ -271,6 +272,7 @@ function AppContent() {
 
   return (
     <ThemeProvider design={settings.design} themeMode={themeMode}>
+      <MiniPlayerNavigation onOpenBook={handleBookClick} onOpenAuthor={handleAuthorClick} />
       {isGrimoire ? (
         <Suspense fallback={null}>
           <GrimoireLayout activeView={activeView} onNavigate={handleNavigate} playerBar={playerBar} hasPlayer={playerBar != null}>

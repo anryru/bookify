@@ -227,7 +227,9 @@ function AppContent() {
     }
   };
 
-  const playerBar = isGrimoire ? <BookFooter /> : <PlayerBar />;
+  const playerBar = isGrimoire
+    ? <BookFooter onOpenBook={handleBookClick} onOpenAuthor={handleAuthorClick} />
+    : <PlayerBar onOpenBook={handleBookClick} onOpenAuthor={handleAuthorClick} />;
 
   const themeMode: ThemeMode = settings.theme ?? 'dark';
 

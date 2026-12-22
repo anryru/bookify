@@ -3,6 +3,7 @@ import type {
   BookLyricsData,
   BookLyricsWord,
 } from '../../shared/bookLyrics';
+import type { MiniPlayerLyric } from '../../shared/miniPlayer';
 
 export type { BookLyricsChapter, BookLyricsData, BookLyricsWord };
 
@@ -175,9 +176,12 @@ function findLyricsChapterAt(
   return chapter;
 }
 
-function getBookLyricLine(data: BookLyricsData, currentTime: number): string {
+function getBookLyricFragment(
+  data: BookLyricsData,
+  currentTime: number
+): MiniPlayerLyric | null {
   const chapter = findLyricsChapterAt(data, currentTime);
-  if (!chapter || chapter.words.length === 0) return '';
+  if (!chapter || chapter.words.length === 0) return null;
 
   // The active word is the last word whose start time has been reached.
   let low = 0;
@@ -192,7 +196,7 @@ function getBookLyricLine(data: BookLyricsData, currentTime: number): string {
       high = mid - 1;
     }
   }
-  if (active < 0) return '';
+  if (active < 0) return null;
 
   const words = chapter.words;
   let start = active;
@@ -218,25 +222,41 @@ function getBookLyricLine(data: BookLyricsData, currentTime: number): string {
     length = nextLength;
   }
 
-  return joinLyricWords(words.slice(start, end + 1));
+  const fragment = words.slice(start, end + 1);
+  return {
+    text: joinLyricWords(fragment),
+    words: fragment.map((word) => word.w),
+    activeWordIndex: active - start,
+  };
 }
 
 /**
- * Returns the lyric text that should be shown as the mini-player ticker.
+ * Returns the lyric fragment that should be shown as the mini-player ticker.
  * Legacy lyrics use whole timed lines; synced lyrics use the current sentence
- * around the active word.
+ * plus the active word index for word-level highlighting.
  */
+export function getCurrentLyricFragment(
+  content: LyricsContent | null | undefined,
+  currentTime: number
+): MiniPlayerLyric | null {
+  if (!content || !Number.isFinite(currentTime)) return null;
+
+  if (isBookLyricsData(content)) {
+    return getBookLyricFragment(content, currentTime);
+  }
+
+  if (!Array.isArray(content.lines) || content.lines.length === 0) return null;
+  const index = getCurrentLyricIndex(content.lines, currentTime);
+  if (index < 0) return null;
+
+  const text = content.lines[index].text.trim();
+  if (!text) return null;
+  return { text, words: [], activeWordIndex: -1 };
+}
+
 export function getCurrentLyricLine(
   content: LyricsContent | null | undefined,
   currentTime: number
 ): string {
-  if (!content || !Number.isFinite(currentTime)) return '';
-
-  if (isBookLyricsData(content)) {
-    return getBookLyricLine(content, currentTime);
-  }
-
-  if (!Array.isArray(content.lines) || content.lines.length === 0) return '';
-  const index = getCurrentLyricIndex(content.lines, currentTime);
-  return index >= 0 ? content.lines[index].text.trim() : '';
+  return getCurrentLyricFragment(content, currentTime)?.text ?? '';
 }

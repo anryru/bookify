@@ -1,6 +1,12 @@
 import type { AppSettings } from './settings';
 import type { PlaybackRate } from './playback';
 
+export interface MiniPlayerLyric {
+  text: string;
+  words: string[];
+  activeWordIndex: number;
+}
+
 export interface MiniPlayerState {
   bookId: string;
   title: string;
@@ -14,7 +20,7 @@ export interface MiniPlayerState {
   chapterEnd: number;
   playbackRate: PlaybackRate;
   volume: number;
-  lyricLine: string;
+  lyric: MiniPlayerLyric | null;
   progressMode: AppSettings['progressMode'];
   language: AppSettings['language'];
   design: AppSettings['design'];

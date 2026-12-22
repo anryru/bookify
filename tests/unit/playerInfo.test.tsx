@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import type { LibraryItem } from '../../src/renderer/types/abs';
+import type { Author, LibraryItem } from '../../src/renderer/types/abs';
 
 const state = vi.hoisted(() => ({
   player: {} as any,
   client: { getItemCoverUrl: vi.fn(() => 'http://abs.test/cover') },
   refreshBookmarks: vi.fn(),
+  authors: [] as Author[],
 }));
 
 vi.mock('../../src/renderer/context/PlayerContext', () => ({
@@ -20,7 +21,10 @@ vi.mock('../../src/renderer/context/AuthContext', () => ({
 }));
 
 vi.mock('../../src/renderer/context/LibraryContext', () => ({
-  useLibrary: () => ({ refreshBookmarks: state.refreshBookmarks }),
+  useLibrary: () => ({
+    refreshBookmarks: state.refreshBookmarks,
+    authors: state.authors,
+  }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -76,6 +80,11 @@ function makePlayer(overrides: Record<string, unknown> = {}) {
 }
 
 describe('book playback controls and current book info', () => {
+  beforeEach(() => {
+    state.authors = [];
+    state.refreshBookmarks.mockReset();
+  });
+
   afterEach(() => {
     cleanup();
   });
@@ -160,5 +169,39 @@ describe('book playback controls and current book info', () => {
 
     expect(screen.getByText('Кровь и железо')).toBeTruthy();
     expect(screen.getByText('Джо Аберкромби')).toBeTruthy();
+  });
+
+  it('opens the book and author from the player bar', () => {
+    const book = makeBook();
+    const author: Author = { id: 'author-1', name: 'Джо Аберкромби' };
+    state.authors = [author];
+    state.player = makePlayer({ currentBook: book });
+    const onOpenBook = vi.fn();
+    const onOpenAuthor = vi.fn();
+
+    render(<PlayerBar onOpenBook={onOpenBook} onOpenAuthor={onOpenAuthor} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Кровь и железо' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Джо Аберкромби' }));
+
+    expect(onOpenBook).toHaveBeenCalledWith(book);
+    expect(onOpenAuthor).toHaveBeenCalledWith(author);
+  });
+
+  it('opens the book and author from the Grimoire footer', () => {
+    const book = makeBook();
+    const author: Author = { id: 'author-1', name: 'Джо Аберкромби' };
+    state.authors = [author];
+    state.player = makePlayer({ currentBook: book });
+    const onOpenBook = vi.fn();
+    const onOpenAuthor = vi.fn();
+
+    render(<BookFooter onOpenBook={onOpenBook} onOpenAuthor={onOpenAuthor} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Кровь и железо' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Джо Аберкромби' }));
+
+    expect(onOpenBook).toHaveBeenCalledWith(book);
+    expect(onOpenAuthor).toHaveBeenCalledWith(author);
   });
 });

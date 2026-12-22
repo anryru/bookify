@@ -5,11 +5,19 @@ import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
-import { getBookAuthor, getBookTitle } from '../../utils/bookInfo';
-export function BookFooter() {
+import { getBookAuthor, getBookTitle, resolveBookAuthor } from '../../utils/bookInfo';
+import { PlayerTextLink } from '../../components/Player/PlayerTextLink';
+import type { Author, LibraryItem } from '../../types/abs';
+
+interface BookFooterProps {
+  onOpenBook?: (book: LibraryItem) => void;
+  onOpenAuthor?: (author: Author) => void;
+}
+
+export function BookFooter({ onOpenBook, onOpenAuthor }: BookFooterProps = {}) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { refreshBookmarks } = useLibrary();
+  const { refreshBookmarks, authors } = useLibrary();
   const theme = useTheme();
   const c = theme.colors;
   const {
@@ -69,8 +77,18 @@ export function BookFooter() {
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);
   const displayTitle = getBookTitle(currentBook);
   const displayAuthor = getBookAuthor(currentBook);
+  const resolvedAuthor = resolveBookAuthor(currentBook, authors ?? []);
   const sliderValue = getSliderValue();
   const sliderMax = getSliderMax();
+  const titleStyle: React.CSSProperties = {
+    color: c.textPrimary,
+    fontSize: theme.fonts.sizeMd,
+    fontWeight: 600,
+  };
+  const authorStyle: React.CSSProperties = {
+    color: c.textMuted,
+    fontSize: theme.fonts.sizeSm,
+  };
 
   return (
     <div style={{
@@ -106,19 +124,31 @@ export function BookFooter() {
 
       {/* Track info */}
       <div style={{ flex: '0 1 180px', minWidth: 0, overflow: 'hidden' }}>
-        <div style={{
-          color: c.textPrimary, fontSize: theme.fonts.sizeMd,
-          fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        }}>
-          {displayTitle}
-        </div>
-        {displayAuthor && (
-          <div style={{
-            color: c.textMuted, fontSize: theme.fonts.sizeSm,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>
-            {displayAuthor}
+        {onOpenBook ? (
+          <PlayerTextLink
+            label={displayTitle}
+            onClick={() => onOpenBook(currentBook)}
+            hoverColor={c.accent}
+            style={titleStyle}
+          />
+        ) : (
+          <div style={{ ...titleStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {displayTitle}
           </div>
+        )}
+        {displayAuthor && (
+          onOpenAuthor && resolvedAuthor ? (
+            <PlayerTextLink
+              label={displayAuthor}
+              onClick={() => onOpenAuthor(resolvedAuthor)}
+              hoverColor={c.accent}
+              style={authorStyle}
+            />
+          ) : (
+            <div style={{ ...authorStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {displayAuthor}
+            </div>
+          )
         )}
       </div>
 

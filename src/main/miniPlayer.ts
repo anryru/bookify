@@ -15,6 +15,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isValidMiniPlayerLyric(value: unknown): boolean {
+  if (value === null) return true;
+  if (!isObject(value)) return false;
+
+  const words = value.words;
+  if (
+    typeof value.text !== 'string' ||
+    !Array.isArray(words) ||
+    !words.every((word) => typeof word === 'string') ||
+    typeof value.activeWordIndex !== 'number' ||
+    !Number.isInteger(value.activeWordIndex)
+  ) {
+    return false;
+  }
+
+  if (value.activeWordIndex === -1) return words.length === 0;
+  return value.activeWordIndex >= 0 && value.activeWordIndex < words.length;
+}
+
 export function isValidMiniPlayerState(value: unknown): value is MiniPlayerState {
   if (!isObject(value)) return false;
   const state = value;
@@ -42,7 +61,7 @@ export function isValidMiniPlayerState(value: unknown): value is MiniPlayerState
     Number.isFinite(state.volume) &&
     state.volume >= 0 &&
     state.volume <= 1 &&
-    typeof state.lyricLine === 'string' &&
+    isValidMiniPlayerLyric(state.lyric) &&
     (state.progressMode === 'book' || state.progressMode === 'chapter') &&
     (state.language === 'en' || state.language === 'ru') &&
     (state.design === 'obsidian' || state.design === 'grimoire') &&

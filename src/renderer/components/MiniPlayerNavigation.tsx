@@ -1,36 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 import { useLibrary } from '../context/LibraryContext';
-import { getBookAuthor } from '../utils/bookInfo';
+import { resolveBookAuthor } from '../utils/bookInfo';
 import type { Author, LibraryItem } from '../types/abs';
+
+export { resolveBookAuthor as resolveMiniPlayerAuthor };
 
 interface MiniPlayerNavigationProps {
   onOpenBook: (book: LibraryItem) => void;
   onOpenAuthor: (author: Author) => void;
-}
-
-function normalizeName(name: string): string {
-  return name.trim().toLowerCase();
-}
-
-export function resolveMiniPlayerAuthor(
-  book: LibraryItem,
-  authors: Author[]
-): Author | null {
-  const metadataAuthor = book.media?.metadata?.authors?.[0];
-  const name = metadataAuthor?.name?.trim() || getBookAuthor(book).trim();
-  if (!name) return null;
-
-  if (metadataAuthor?.id) {
-    const byId = authors.find((author) => author.id === metadataAuthor.id);
-    if (byId) return byId;
-  }
-
-  const normalized = normalizeName(name);
-  const byName = authors.find((author) => normalizeName(author.name) === normalized);
-  if (byName) return byName;
-
-  return { id: metadataAuthor?.id ?? '', name };
 }
 
 /**
@@ -57,7 +35,7 @@ export function MiniPlayerNavigation({ onOpenBook, onOpenAuthor }: MiniPlayerNav
         return;
       }
 
-      const author = resolveMiniPlayerAuthor(currentBook, authors);
+      const author = resolveBookAuthor(currentBook, authors);
       if (author) onOpenAuthorRef.current(author);
     });
   }, [currentBook, authors]);

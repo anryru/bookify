@@ -111,7 +111,7 @@ describe('MiniPlayerBridge', () => {
         chapterEnd: 100,
         playbackRate: 1,
         volume: 0.8,
-        lyricLine: 'Line two',
+        lyric: { text: 'Line two', words: [], activeWordIndex: -1 },
         progressMode: 'book',
         language: 'ru',
         design: 'obsidian',

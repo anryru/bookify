@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { ThemeProvider, useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
-import type { MiniPlayerCommand, MiniPlayerState } from '../../../shared/miniPlayer';
+import type { MiniPlayerCommand, MiniPlayerLyric, MiniPlayerState } from '../../../shared/miniPlayer';
 import { PLAYBACK_RATES, type PlaybackRate } from '../../../shared/playback';
 
 function sendMiniPlayerCommand(command: MiniPlayerCommand): void {
@@ -63,16 +63,16 @@ function MiniPlayerEmpty() {
   );
 }
 
-interface LyricsTickerProps {
-  text: string;
-}
+const ATTACHED_PUNCTUATION = /^[,.;:!?…)»”’\]]/u;
+const LYRIC_MARQUEE_SPEED_PX_PER_SECOND = 100;
 
-function LyricsTicker({ text }: LyricsTickerProps) {
+function LineLyricsTicker({ text }: { text: string }) {
   const theme = useTheme();
   const c = theme.colors;
   const containerRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLSpanElement>(null);
   const [overflow, setOverflow] = useState(false);
+  const [durationSeconds, setDurationSeconds] = useState(8);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -81,7 +81,11 @@ function LyricsTicker({ text }: LyricsTickerProps) {
     const update = () => {
       const measure = measureRef.current;
       if (!measure) return;
-      setOverflow(measure.scrollWidth > container.clientWidth + 1);
+      const width = measure.scrollWidth;
+      setOverflow(width > container.clientWidth + 1);
+      setDurationSeconds(
+        Math.max(3, width / LYRIC_MARQUEE_SPEED_PX_PER_SECOND)
+      );
     };
     update();
 
@@ -90,8 +94,6 @@ function LyricsTicker({ text }: LyricsTickerProps) {
     observer.observe(container);
     return () => observer.disconnect();
   }, [text]);
-
-  const durationSeconds = Math.max(8, Math.ceil(text.length * 0.24));
 
   return (
     <div
@@ -130,6 +132,91 @@ function LyricsTicker({ text }: LyricsTickerProps) {
       )}
     </div>
   );
+}
+
+function SyncedLyricsTicker({ lyric }: { lyric: MiniPlayerLyric }) {
+  const theme = useTheme();
+  const c = theme.colors;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLSpanElement>(null);
+  const [offset, setOffset] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const update = () => {
+      const active = activeRef.current;
+      if (!active) return;
+      const nextOffset = viewport.clientWidth / 2 - (active.offsetLeft + active.offsetWidth / 2);
+      setOffset(nextOffset);
+    };
+    update();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [lyric.activeWordIndex, lyric.text]);
+
+  return (
+    <div
+      ref={viewportRef}
+      data-testid="mini-player-lyrics"
+      title={lyric.text}
+      style={{
+        height: 15,
+        lineHeight: '15px',
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
+        fontSize: theme.fonts.sizeXs,
+      }}
+    >
+      <div
+        data-testid="mini-player-lyrics-track"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          whiteSpace: 'nowrap',
+          position: 'relative',
+          transform: `translateX(${offset ?? 0}px)`,
+          transition: offset === null ? 'none' : 'transform 0.24s linear',
+          willChange: 'transform',
+        }}
+      >
+        {lyric.words.map((word, index) => {
+          const isActive = index === lyric.activeWordIndex;
+          const isPast = index < lyric.activeWordIndex;
+          return (
+            <span
+              key={index}
+              ref={isActive ? activeRef : undefined}
+              aria-current={isActive ? 'true' : undefined}
+              style={{
+                display: 'inline-block',
+                marginLeft:
+                  index > 0 && !ATTACHED_PUNCTUATION.test(word.trim())
+                    ? '0.3em'
+                    : 0,
+                color: isActive ? c.accent : isPast ? c.textMuted : c.textSecondary,
+                fontWeight: isActive ? 600 : 400,
+                transition: 'color 0.2s',
+              }}
+            >
+              {word}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function LyricsTicker({ lyric }: { lyric: MiniPlayerLyric }) {
+  if (lyric.words.length > 0 && lyric.activeWordIndex >= 0) {
+    return <SyncedLyricsTicker key={lyric.text} lyric={lyric} />;
+  }
+  return <LineLyricsTicker text={lyric.text} />;
 }
 
 interface MiniPlayerLinkButtonProps {
@@ -171,7 +258,7 @@ export function MiniPlayerContent({ state }: { state: MiniPlayerState }) {
   const [speedFocused, setSpeedFocused] = useState(false);
   const duration = Math.max(0, state.duration || 0);
   const volume = Math.max(0, Math.min(1, state.volume));
-  const lyricLine = state.lyricLine.trim();
+  const lyric = state.lyric;
   const chapterProgress = state.progressMode === 'chapter' && state.chapterEnd > state.chapterStart;
   const progressStart = chapterProgress ? Math.max(0, state.chapterStart) : 0;
   const progressEnd = chapterProgress ? Math.max(progressStart, state.chapterEnd) : duration;
@@ -220,8 +307,6 @@ export function MiniPlayerContent({ state }: { state: MiniPlayerState }) {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        backgroundColor: c.bgCard,
-        borderRight: `1px solid ${c.border}`,
         ...noDrag,
       }}>
         <div style={{ position: 'relative', width: 22, height: 98, flexShrink: 0 }}>
@@ -308,7 +393,7 @@ export function MiniPlayerContent({ state }: { state: MiniPlayerState }) {
           )}
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            {lyricLine && <LyricsTicker text={lyricLine} />}
+            {lyric && <LyricsTicker lyric={lyric} />}
             <MiniPlayerLinkButton
               label={state.title}
               tooltip={state.title}

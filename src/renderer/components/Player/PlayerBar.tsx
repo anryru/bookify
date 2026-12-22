@@ -5,13 +5,20 @@ import { useAuth } from '../../context/AuthContext';
 import { useLibrary } from '../../context/LibraryContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
-import { getBookAuthor, getBookTitle } from '../../utils/bookInfo';
+import { getBookAuthor, getBookTitle, resolveBookAuthor } from '../../utils/bookInfo';
+import { PlayerTextLink } from './PlayerTextLink';
+import type { Author, LibraryItem } from '../../types/abs';
 import type { CSSProperties } from 'react';
 
-export function PlayerBar() {
+interface PlayerBarProps {
+  onOpenBook?: (book: LibraryItem) => void;
+  onOpenAuthor?: (author: Author) => void;
+}
+
+export function PlayerBar({ onOpenBook, onOpenAuthor }: PlayerBarProps = {}) {
   const { t } = useTranslation();
   const { client } = useAuth();
-  const { refreshBookmarks } = useLibrary();
+  const { refreshBookmarks, authors } = useLibrary();
   const theme = useTheme();
   const {
     currentBook, isPlaying, currentTime, duration, currentChapter,
@@ -112,8 +119,24 @@ export function PlayerBar() {
   const coverUrl = client?.getItemCoverUrl(currentBook.id, 160);
   const displayTitle = getBookTitle(currentBook);
   const displayAuthor = getBookAuthor(currentBook);
+  const resolvedAuthor = resolveBookAuthor(currentBook, authors ?? []);
   const sliderValue = getSliderValue();
   const sliderMax = getSliderMax();
+  const titleStyle: CSSProperties = {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fonts.sizeSm,
+    fontWeight: 500,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  };
+  const authorStyle: CSSProperties = {
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  };
 
   return (
     <div style={BAR_STYLE}>
@@ -122,12 +145,28 @@ export function PlayerBar() {
           <img src={coverUrl} alt={displayTitle} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, objectFit: 'cover' }} />
         )}
         <div style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <div style={{ color: theme.colors.textPrimary, fontSize: theme.fonts.sizeSm, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {displayTitle}
-          </div>
-          <div style={{ color: theme.colors.textMuted, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {displayAuthor}
-          </div>
+          {onOpenBook ? (
+            <PlayerTextLink
+              label={displayTitle}
+              onClick={() => onOpenBook(currentBook)}
+              hoverColor={theme.colors.accent}
+              style={titleStyle}
+            />
+          ) : (
+            <div style={titleStyle}>{displayTitle}</div>
+          )}
+          {displayAuthor && (
+            onOpenAuthor && resolvedAuthor ? (
+              <PlayerTextLink
+                label={displayAuthor}
+                onClick={() => onOpenAuthor(resolvedAuthor)}
+                hoverColor={theme.colors.accent}
+                style={authorStyle}
+              />
+            ) : (
+              <div style={authorStyle}>{displayAuthor}</div>
+            )
+          )}
         </div>
       </div>
 

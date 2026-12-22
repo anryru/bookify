@@ -72,7 +72,11 @@ function makeState(overrides: Partial<MiniPlayerState> = {}): MiniPlayerState {
     chapterEnd: 100,
     playbackRate: 1,
     volume: 0.8,
-    lyricLine: 'Current lyric line',
+    lyric: {
+      text: 'Current lyric line',
+      words: [],
+      activeWordIndex: -1,
+    },
     progressMode: 'book',
     language: 'en',
     design: 'obsidian',
@@ -183,7 +187,19 @@ describe('main-process mini player window', () => {
     expect(isValidMiniPlayerState({ ...makeState(), playbackRate: 1.33 })).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), volume: 1.1 })).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), volume: Number.NaN })).toBe(false);
-    expect(isValidMiniPlayerState({ ...makeState(), lyricLine: 42 })).toBe(false);
+    expect(isValidMiniPlayerState(makeState({ lyric: null }))).toBe(true);
+    expect(isValidMiniPlayerState(makeState({
+      lyric: { text: 'Line', words: ['Line'], activeWordIndex: 1 },
+    }))).toBe(false);
+    expect(isValidMiniPlayerState(makeState({
+      lyric: { text: 'Line', words: ['Line'], activeWordIndex: -1 },
+    }))).toBe(false);
+    expect(isValidMiniPlayerState(makeState({
+      lyric: { text: 'Line', words: [], activeWordIndex: 0 },
+    }))).toBe(false);
+    expect(isValidMiniPlayerState(makeState({
+      lyric: { text: 'Line', words: ['Line', 'two'], activeWordIndex: 0 },
+    }))).toBe(true);
     expect(isValidMiniPlayerState({ ...makeState(), progressMode: 'page' })).toBe(false);
     expect(isValidMiniPlayerState({ ...makeState(), design: 'unknown' })).toBe(false);
     expect(isValidMiniPlayerState(null)).toBe(false);

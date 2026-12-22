@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getCurrentLyricFragment,
   getCurrentLyricLine,
   type LyricsContent,
 } from '../../src/renderer/services/lyricsLoader';
@@ -80,5 +81,30 @@ describe('getCurrentLyricLine', () => {
     };
 
     expect(getCurrentLyricLine(content, 1.2)).toBe('Hello world, again.');
+  });
+});
+
+describe('getCurrentLyricFragment', () => {
+  it('returns line-based lyrics without a word index', () => {
+    expect(getCurrentLyricFragment(lineLyrics, 0.5)).toEqual({
+      text: 'First line',
+      words: [],
+      activeWordIndex: -1,
+    });
+    expect(getCurrentLyricFragment(lineLyrics, -1)).toBeNull();
+  });
+
+  it('returns the words and the active word index for synced lyrics', () => {
+    expect(getCurrentLyricFragment(syncedLyrics, 0.9)).toEqual({
+      text: 'Он вошёл.',
+      words: ['Он', 'вошёл', '.'],
+      activeWordIndex: 1,
+    });
+    expect(getCurrentLyricFragment(syncedLyrics, 2.5)).toEqual({
+      text: 'Тишина была абсолютной!',
+      words: ['Тишина', 'была', 'абсолютной', '!'],
+      activeWordIndex: 1,
+    });
+    expect(getCurrentLyricFragment(syncedLyrics, 0.1)).toBeNull();
   });
 });

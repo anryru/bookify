@@ -76,7 +76,7 @@ function makeState(overrides: Partial<MiniPlayerState> = {}): MiniPlayerState {
     chapterEnd: 100,
     playbackRate: 1,
     volume: 0.8,
-    lyricLine: '',
+    lyric: null,
     progressMode: 'book',
     language: 'en',
     design: 'obsidian',
@@ -137,7 +137,11 @@ describe('mini-player helpers and window', () => {
       chapterEnd: 80,
       playbackRate: 1.25,
       volume: 0.65,
-      lyricLine: 'Current lyric line',
+      lyric: {
+        text: 'Current lyric line',
+        words: [],
+        activeWordIndex: -1,
+      },
       progressMode: 'chapter',
       language: 'ru',
       design: 'grimoire',
@@ -237,8 +241,40 @@ describe('mini-player helpers and window', () => {
     expect(screen.queryByTestId('mini-player-lyrics')).toBeNull();
     unmount();
 
-    render(<MiniPlayerContent state={makeState({ lyricLine: 'Current lyric line' })} />);
+    render(<MiniPlayerContent state={makeState({
+      lyric: { text: 'Current lyric line', words: [], activeWordIndex: -1 },
+    })} />);
     expect(screen.getByTestId('mini-player-lyrics').textContent).toBe('Current lyric line');
+  });
+
+  it('highlights the active lyric word and keeps it centered', () => {
+    const offsetLeftSpy = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(80);
+    const offsetWidthSpy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(20);
+    const clientWidthSpy = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(100);
+
+    try {
+      render(<MiniPlayerContent state={makeState({
+        lyric: {
+          text: 'Он вошёл.',
+          words: ['Он', 'вошёл', '.'],
+          activeWordIndex: 1,
+        },
+      })} />);
+
+      const activeWord = screen.getByText('вошёл');
+      const pastWord = screen.getByText('Он');
+      const futureWord = screen.getByText('.');
+
+      expect(activeWord.getAttribute('aria-current')).toBe('true');
+      expect(activeWord.style.fontWeight).toBe('600');
+      expect(activeWord.style.color).not.toBe(pastWord.style.color);
+      expect(futureWord.style.color).not.toBe(pastWord.style.color);
+      expect(screen.getByTestId('mini-player-lyrics-track').style.transform).toBe('translateX(-40px)');
+    } finally {
+      offsetLeftSpy.mockRestore();
+      offsetWidthSpy.mockRestore();
+      clientWidthSpy.mockRestore();
+    }
   });
 
   it('turns an overflowing lyric line into a repeating marquee', () => {
@@ -246,7 +282,9 @@ describe('mini-player helpers and window', () => {
     const clientWidthSpy = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(120);
 
     try {
-      render(<MiniPlayerContent state={makeState({ lyricLine: 'A very long lyric line' })} />);
+      render(<MiniPlayerContent state={makeState({
+        lyric: { text: 'A very long lyric line', words: [], activeWordIndex: -1 },
+      })} />);
 
       const track = screen.getByTestId('mini-player-lyrics-track');
       expect(track.style.animationName).toBe('bookify-mini-lyrics-marquee');
